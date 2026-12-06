@@ -1,26 +1,144 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Thème Courses + : dégradé « aurore » (bleu nuit → turquoise → vert),
+ * surfaces en verre dépoli, coins arrondis généreux. Suit le mode du système.
+ */
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root {
+  --fond: #f3f6f9;
+  --surface: rgb(255 255 255 / 0.78);
+  --surface-pleine: #ffffff;
+  --bordure: rgb(15 23 42 / 0.08);
+  --texte: #0b1220;
+  --texte-doux: #4a5568; /* contraste ≥ 7:1 sur le fond clair */
+  --accent: #0b7d84; /* turquoise foncé, AA sur blanc */
+  --accent-doux: rgb(11 125 132 / 0.12);
+  --alerte: #a14400; /* orange brûlé, AA, pas de rouge agressif */
+  --alerte-doux: rgb(238 129 0 / 0.14);
+  --succes: #11734b;
+  --succes-doux: rgb(17 115 75 / 0.12);
+  --ombre: 0 1px 2px rgb(15 23 42 / 0.05), 0 12px 32px -12px rgb(15 23 42 / 0.18);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --fond: #060a13;
+    --surface: rgb(22 28 42 / 0.72);
+    --surface-pleine: #111827;
+    --bordure: rgb(255 255 255 / 0.08);
+    --texte: #eef2f7;
+    --texte-doux: #a9b4c4;
+    --accent: #4fd1c5;
+    --accent-doux: rgb(79 209 197 / 0.14);
+    --alerte: #ffb15c;
+    --alerte-doux: rgb(255 177 92 / 0.14);
+    --succes: #5be0a0;
+    --succes-doux: rgb(91 224 160 / 0.13);
+    --ombre: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 40px -16px rgb(0 0 0 / 0.6);
   }
 }
 
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-fond: var(--fond);
+  --color-surface: var(--surface);
+  --color-surface-pleine: var(--surface-pleine);
+  --color-bordure: var(--bordure);
+  --color-texte: var(--texte);
+  --color-doux: var(--texte-doux);
+  --color-accent: var(--accent);
+  --color-accent-doux: var(--accent-doux);
+  --color-alerte: var(--alerte);
+  --color-alerte-doux: var(--alerte-doux);
+  --color-succes: var(--succes);
+  --color-succes-doux: var(--succes-doux);
+  /* Couleurs officielles du Nutri-Score */
+  --color-nutri-a: #038141;
+  --color-nutri-b: #85bb2f;
+  --color-nutri-c: #fecb02;
+  --color-nutri-d: #ee8100;
+  --color-nutri-e: #e63e11;
+  --radius-carte: 24px;
+  --shadow-douce: var(--ombre);
+}
+
+html {
+  background: var(--fond);
+  color: var(--texte);
+  -webkit-tap-highlight-color: transparent;
+  /* Respecte la taille de texte choisie dans le système (texte dynamique). */
+  font-size: 100%;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Dégradé aurore, réutilisable */
+.aurore {
+  background-image: linear-gradient(135deg, #0b1b3f 0%, #0b7d84 55%, #23a06a 100%);
+}
+.texte-aurore {
+  background-image: linear-gradient(90deg, #0b7d84, #23a06a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@media (prefers-color-scheme: dark) {
+  .texte-aurore {
+    background-image: linear-gradient(90deg, #4fd1c5, #5be0a0);
+  }
+}
+
+/* Verre dépoli discret */
+.verre {
+  background: var(--surface);
+  backdrop-filter: saturate(170%) blur(20px);
+  -webkit-backdrop-filter: saturate(170%) blur(20px);
+  border: 1px solid var(--bordure);
+}
+
+/* Focus clavier bien visible */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+/* Zone de sécurité de l'iPhone (encoche, barre d'accueil) */
+.pb-securite {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
+}
+.pt-securite {
+  padding-top: max(env(safe-area-inset-top), 0.75rem);
+}
+
+/* Ligne du viseur qui « respire » */
+@keyframes balayage {
+  0%, 100% { transform: translateY(-38%); opacity: 0.55; }
+  50% { transform: translateY(38%); opacity: 1; }
+}
+.ligne-viseur {
+  animation: balayage 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Verre plus opaque pour les panneaux posés sur la caméra (lisibilité) */
+.verre-fort {
+  background: color-mix(in srgb, var(--surface-pleine) 94%, transparent);
+  backdrop-filter: saturate(170%) blur(28px);
+  -webkit-backdrop-filter: saturate(170%) blur(28px);
+  border: 1px solid var(--bordure);
 }

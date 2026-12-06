@@ -1,0 +1,102 @@
+/*
+ * Service worker de Courses +.
+ * - Pages : réseau d'abord, copie en cache en repli (hors ligne).
+ * - Fichiers statiques de Next.js, polices, moteur ZXing : cache d'abord (immuables).
+ * - Photos Open Food Facts : cache d'abord, 150 images au plus.
+ * - API : jamais mise en cache ici (l'historique local sert de copie hors ligne).
+ */
+const VERSION = "v1";
+const CACHE_PAGES = `pages-${VERSION}`;
+const CACHE_STATIQUE = `statique-${VERSION}`;
+const CACHE_IMAGES = `images-${VERSION}`;
+const PAGES = ["/", "/liste", "/historique", "/criteres", "/comparer", "/produit", "/a-propos", "/hors-ligne.html"];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE_PAGES);
+      await Promise.all(PAGES.map((p) => cache.add(new Request(p, { cache: "reload" })).catch(() => undefined)));
+      const statique = await caches.open(CACHE_STATIQUE);
+      await statique.addAll(["/zxing/zxing_reader.wasm", "/icones/icone-192.png", "/manifest.webmanifest"]).catch(() => undefined);
+      await self.skipWaiting();
+    })(),
+  );
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(
+    (async () => {
+      const gardes = [CACHE_PAGES, CACHE_STATIQUE, CACHE_IMAGES];
+      for (const cle of await caches.keys()) if (!gardes.includes(cle)) await caches.delete(cle);
+      await self.clients.claim();
+    })(),
+  );
+});
+
+async function limiter(nomCache, max) {
+  const cache = await caches.open(nomCache);
+  const cles = await cache.keys();
+  for (const cle of cles.slice(0, Math.max(0, cles.length - max))) await cache.delete(cle);
+}
+
+self.addEventListener("fetch", (e) => {
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+
+  // Photos des produits (Open Food Facts)
+  if (url.hostname === "images.openfoodfacts.org") {
+    e.respondWith(
+      caches.open(CACHE_IMAGES).then(async (cache) => {
+        const trouve = await cache.match(req);
+        if (trouve) return trouve;
+        try {
+          const rep = await fetch(req);
+          cache.put(req, rep.clone()).then(() => limiter(CACHE_IMAGES, 150));
+          return rep;
+        } catch {
+          return Response.error();
+        }
+      }),
+    );
+    return;
+  }
+
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return; // données : gérées par l'appli
+
+  // Fichiers immuables
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/zxing/") || url.pathname.startsWith("/icones/")) {
+    e.respondWith(
+      caches.open(CACHE_STATIQUE).then(async (cache) => {
+        const trouve = await cache.match(req);
+        if (trouve) return trouve;
+        const rep = await fetch(req);
+        if (rep.ok) cache.put(req, rep.clone());
+        return rep;
+      }),
+    );
+    return;
+  }
+
+  // Navigations (pages HTML) et données de navigation de Next.js (RSC)
+  const estPage = req.mode === "navigate";
+  const estRsc = req.headers.get("RSC") === "1";
+  if (estPage || estRsc) {
+    // On ignore la requête (?code=…) : une seule copie par page, valable pour tous les produits.
+    const cle = estPage ? new Request(url.origin + url.pathname) : req;
+    e.respondWith(
+      (async () => {
+        const cache = await caches.open(CACHE_PAGES);
+        try {
+          const rep = await fetch(req);
+          if (rep.ok && estPage) cache.put(cle, rep.clone());
+          return rep;
+        } catch {
+          if (estRsc) return Response.error(); // Next.js bascule alors sur une navigation classique
+          return (await cache.match(cle)) ?? (await cache.match("/hors-ligne.html")) ?? Response.error();
+        }
+      })(),
+    );
+  }
+});

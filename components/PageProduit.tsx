@@ -1,0 +1,80 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { CloudOff, PackageSearch, RefreshCw, ServerCrash } from "lucide-react";
+import { chargerProduit, type EtatChargement } from "@/lib/api";
+import { ajouterHistorique } from "@/lib/db";
+import { formatCodeAccepte, nettoyerCode } from "@/lib/codebarre";
+import { lienAjoutOff } from "@/lib/off";
+import { EnTetePage } from "./EnTetePage";
+import { classeBoutonPrincipal, classeBoutonSecondaire, EtatMessage } from "./EtatMessage";
+import { FicheProduit } from "./FicheProduit";
+
+export function PageProduit() {
+  const code = nettoyerCode(useSearchParams().get("code") ?? "");
+  const [etat, setEtat] = useState<EtatChargement | null>(null);
+  const [essai, setEssai] = useState(0);
+
+  useEffect(() => {
+    if (!formatCodeAccepte(code)) return;
+    let annule = false;
+    chargerProduit(code).then((r) => {
+      if (annule) return;
+      setEtat(r);
+      if (r.etat === "trouve" && !r.depuisCache) void ajouterHistorique(r.produit).catch(() => undefined);
+    });
+    return () => {
+      annule = true;
+    };
+  }, [code, essai]);
+
+  const actuel = etat && (etat.etat === "trouve" ? etat.produit.code : etat.code) === code ? etat : null;
+
+  return (
+    <div className="min-h-[100dvh] px-3">
+      <EnTetePage titre="Fiche produit" retour />
+      {!formatCodeAccepte(code) ? (
+        <EtatMessage icone={<PackageSearch aria-hidden className="size-8" />} titre="Code-barres manquant" actions={<Link href="/" className={classeBoutonPrincipal}>Scanner un produit</Link>} />
+      ) : !actuel ? (
+        <div aria-busy="true" className="min-h-[100dvh] space-y-3">
+          <div className="h-72 animate-pulse rounded-[28px] bg-bordure" />
+          <div className="h-40 animate-pulse rounded-[24px] bg-bordure" />
+        </div>
+      ) : actuel.etat === "trouve" ? (
+        <FicheProduit produit={actuel.produit} depuisCache={actuel.depuisCache} />
+      ) : actuel.etat === "inconnu" ? (
+        <EtatMessage
+          icone={<PackageSearch aria-hidden className="size-8" />}
+          titre="Ce produit n'est pas encore dans la base commune"
+          actions={
+            <a href={lienAjoutOff(code)} target="_blank" rel="noreferrer" className={classeBoutonPrincipal}>
+              L&apos;ajouter sur Open Food Facts
+            </a>
+          }
+        >
+          Le code {code} n&apos;a pas encore de fiche. En ajoutant quelques photos sur Open Food Facts, vous aidez toute la communauté.
+        </EtatMessage>
+      ) : (
+        <EtatMessage
+          icone={actuel.etat === "hors-ligne" ? <CloudOff aria-hidden className="size-8" /> : <ServerCrash aria-hidden className="size-8" />}
+          titre={actuel.etat === "hors-ligne" ? "Pas de réseau pour le moment" : "Open Food Facts ne répond pas"}
+          actions={
+            <>
+              <button type="button" onClick={() => { setEtat(null); setEssai((n) => n + 1); }} className={classeBoutonPrincipal}>
+                <RefreshCw aria-hidden className="size-5" /> Réessayer
+              </button>
+              <Link href="/historique" className={classeBoutonSecondaire}>
+                Voir mon historique
+              </Link>
+            </>
+          }
+        >
+          {actuel.etat === "hors-ligne"
+            ? "Cette fiche n'a jamais été ouverte sur ce téléphone, elle n'est donc pas disponible hors ligne."
+            : `${actuel.message} Réessayez dans quelques secondes.`}
+        </EtatMessage>
+      )}
+    </div>
+  );
+}

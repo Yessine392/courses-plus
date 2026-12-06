@@ -1,0 +1,56 @@
+// Faux serveur Open Food Facts pour tester l'appli sans réseau :
+//   node scripts/faux-off.mjs   puis   OFF_BASE_URL=http://localhost:4100 npm run dev
+// Codes connus : 3017624010701 (pâte à tartiner) ; tout autre code → produit inconnu.
+import http from "node:http";
+
+const produit = {
+  code: "3017624010701",
+  product_name: "Nutella",
+  brands: "Ferrero",
+  quantity: "400 g",
+  image_front_url: null,
+  nutriscore_grade: "e",
+  nova_group: 4,
+  ecoscore_grade: "d",
+  ingredients_text_fr: "Sucre, huile de palme, _NOISETTES_ 13%, _lait_ écrémé en poudre 8,7%, cacao maigre 7,4%, émulsifiants : lécithines [_soja_], vanilline.",
+  ingredients_analysis_tags: ["en:palm-oil", "en:non-vegan", "en:vegetarian"],
+  additives_tags: ["en:e322"],
+  allergens_tags: ["en:milk", "en:nuts", "en:soybeans"],
+  traces_tags: [],
+  labels_tags: ["en:no-gluten", "en:green-dot"],
+  origins: "",
+  manufacturing_places: "Villers-Écalles, France",
+  categories_hierarchy: ["en:breakfasts", "en:spreads", "en:sweet-spreads", "en:hazelnut-spreads", "en:chocolate-spreads", "en:cocoa-and-hazelnuts-spreads"],
+  nutrient_levels: { fat: "high", salt: "low", "saturated-fat": "high", sugars: "high" },
+  nutriments: { "energy-kcal_100g": 539, fat_100g: 30.9, "saturated-fat_100g": 10.6, carbohydrates_100g: 57.5, sugars_100g: 56.3, proteins_100g: 6.3, salt_100g: 0.107 },
+  last_modified_t: 1790963552,
+};
+const candidats = [
+  { code: "3330720237361", product_name: "Pâte à tartiner noisettes", brands: "Georgelin", nutriscore_grade: "e", nova_group: 4 },
+  { code: "1111111111116", product_name: "Purée de noisettes", brands: "Jean Hervé", nutriscore_grade: "c", nova_group: 1, ingredients_analysis_tags: ["en:vegan"] },
+  { code: "2222222222222", product_name: "Pâte à tartiner cacao allégée", brands: "Bio Village", nutriscore_grade: "d", nova_group: 3 },
+  { code: "3333333333333", product_name: "Tartinade noisette sans sucre ajouté", brands: "Exemple", nutriscore_grade: "c", nova_group: 3, allergens_tags: ["en:milk"] },
+];
+
+http
+  .createServer((req, res) => {
+    const url = new URL(req.url, "http://x");
+    res.setHeader("Content-Type", "application/json");
+    console.log(req.method, url.pathname, req.headers["user-agent"]);
+    if (url.pathname.startsWith("/api/v3/product/")) {
+      const code = url.pathname.split("/").pop();
+      if (code === produit.code) return res.end(JSON.stringify({ code, status: "success", result: { id: "product_found" }, product: produit }));
+      res.statusCode = 404;
+      return res.end(JSON.stringify({ code, status: "failure", result: { id: "product_not_found" }, errors: [] }));
+    }
+    if (url.pathname === "/api/v2/search") return res.end(JSON.stringify({ count: candidats.length, products: candidats }));
+    if (url.pathname === "/api/v2/taxonomy")
+      return res.end(
+        JSON.stringify({
+          "en:e322": { name: { fr: "E322 - Lécithines", en: "E322 - Lecithins" }, additives_classes: { en: "en:antioxidant, en:emulsifier" } },
+        }),
+      );
+    res.statusCode = 404;
+    res.end("{}");
+  })
+  .listen(4100, () => console.log("Faux Open Food Facts sur http://localhost:4100"));

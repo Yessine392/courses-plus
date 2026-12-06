@@ -1,0 +1,287 @@
+"use client";
+/**
+ * Écran de scan immersif : caméra plein écran, viseur animé, lueur à la
+ * détection, carte résultat. La caméra démarre dès l'ouverture (après
+ * autorisation) et le moteur de détection se charge en parallèle.
+ */
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import Link from "next/link";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
+import { CameraOff, Flashlight, FlashlightOff, Info, Keyboard, Lock, RefreshCw, VideoOff } from "lucide-react";
+import { chargerProduit } from "@/lib/api";
+import { ajouterHistorique } from "@/lib/db";
+import { chargerCriteres } from "@/lib/preferences";
+import { preparerAudio, signalerDetection } from "@/lib/retour";
+import {
+  arreterCamera,
+  demarrerCamera,
+  lampeDisponible,
+  lancerDetection,
+  obtenirDetecteur,
+  ProblemeCamera,
+  reglerLampe,
+  type ErreurCamera,
+} from "@/lib/scanner";
+import { CarteResultat, type EtatCarte } from "./CarteResultat";
+import { classeBoutonPrincipal, classeBoutonSecondaire } from "./EtatMessage";
+import { SaisieManuelle } from "./SaisieManuelle";
+
+const abonnementVide = () => () => {};
+
+type EtatCamera = "demarrage" | "active" | ErreurCamera;
+
+const MESSAGES_CAMERA: Record<ErreurCamera, { titre: string; texte: string; Icone: typeof CameraOff }> = {
+  refusee: {
+    titre: "La caméra n'est pas autorisée",
+    texte: "Pour scanner, autorisez l'accès à la caméra dans les réglages du navigateur (icône à côté de l'adresse), puis réessayez. Vous pouvez aussi saisir le code à la main.",
+    Icone: CameraOff,
+  },
+  absente: {
+    titre: "Aucune caméra trouvée",
+    texte: "Cet appareil ne semble pas avoir de caméra disponible. Saisissez le code-barres à la main : c'est tout aussi rapide.",
+    Icone: VideoOff,
+  },
+  occupee: {
+    titre: "La caméra est déjà utilisée",
+    texte: "Une autre application utilise la caméra. Fermez-la puis réessayez.",
+    Icone: VideoOff,
+  },
+  "non-securise": {
+    titre: "Connexion non sécurisée",
+    texte: "Le navigateur n'autorise la caméra que sur une adresse en https. Ouvrez Courses + via son adresse sécurisée.",
+    Icone: Lock,
+  },
+  erreur: {
+    titre: "La caméra n'a pas pu démarrer",
+    texte: "Un problème inattendu est survenu. Réessayez, ou saisissez le code à la main.",
+    Icone: CameraOff,
+  },
+};
+
+export function EcranScan() {
+  const video = useRef<HTMLVideoElement>(null);
+  const flux = useRef<MediaStream | null>(null);
+  const arretDetection = useRef<(() => void) | null>(null);
+  const enPause = useRef(false);
+
+  const [camera, setCamera] = useState<EtatCamera>("demarrage");
+  const [lampe, setLampe] = useState<{ dispo: boolean; allumee: boolean }>({ dispo: false, allumee: false });
+  const [lueur, setLueur] = useState(0); // incrémenté à chaque détection
+  const [resultat, setResultat] = useState<EtatCarte | null>(null);
+  const [saisie, setSaisie] = useState(false);
+  // Vrai seulement après l'hydratation (évite un écart entre serveur et navigateur).
+  const portail = useSyncExternalStore(abonnementVide, () => true, () => false);
+
+  /** Recherche un code et affiche la carte. */
+  const rechercher = useCallback(async (code: string) => {
+    enPause.current = true;
+    setResultat({ etat: "chargement", code });
+    const r = await chargerProduit(code);
+    setResultat(r);
+    if (r.etat === "trouve" && !r.depuisCache) void ajouterHistorique(r.produit).catch(() => undefined);
+  }, []);
+
+  const surCode = useCallback(
+    (code: string) => {
+      if (enPause.current) return;
+      signalerDetection(chargerCriteres());
+      setLueur((n) => n + 1);
+      void rechercher(code);
+    },
+    [rechercher],
+  );
+
+  const demarrer = useCallback(async () => {
+    if (!video.current) return;
+    setCamera("demarrage");
+    // Le moteur de détection se charge pendant que la caméra s'ouvre.
+    const detecteurPromesse = obtenirDetecteur();
+    try {
+      flux.current = await demarrerCamera(video.current);
+      setCamera("active");
+      setLampe({ dispo: lampeDisponible(flux.current), allumee: false });
+      const detecteur = await detecteurPromesse;
+      arretDetection.current?.();
+      arretDetection.current = lancerDetection(video.current, detecteur, surCode);
+    } catch (e) {
+      setCamera(e instanceof ProblemeCamera ? e.type : "erreur");
+    }
+  }, [surCode]);
+
+  const arreter = useCallback(() => {
+    arretDetection.current?.();
+    arretDetection.current = null;
+    arreterCamera(flux.current);
+    flux.current = null;
+  }, []);
+
+  useEffect(() => {
+    // Démarrage asynchrone de la caméra (le setState a lieu après l'ouverture du flux).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void demarrer();
+    // On coupe la caméra quand l'appli passe en arrière-plan (batterie, vie privée).
+    const visibilite = () => {
+      if (document.hidden) arreter();
+      else if (!flux.current) void demarrer();
+    };
+    document.addEventListener("visibilitychange", visibilite);
+    return () => {
+      document.removeEventListener("visibilitychange", visibilite);
+      arreter();
+    };
+  }, [demarrer, arreter]);
+
+  const fermerCarte = () => {
+    setResultat(null);
+    // Petit délai pour ne pas relire aussitôt le même code.
+    setTimeout(() => (enPause.current = false), 600);
+  };
+
+  const basculerLampe = async () => {
+    const allumee = !lampe.allumee;
+    await reglerLampe(flux.current, allumee);
+    setLampe({ ...lampe, allumee });
+  };
+
+  const erreur = camera !== "demarrage" && camera !== "active" ? MESSAGES_CAMERA[camera] : null;
+
+  return (
+    <div className="fixed inset-0 z-0 overflow-hidden bg-[#03060c] text-white" onPointerDown={preparerAudio}>
+      <h1 className="sr-only">Scanner un produit</h1>
+      <video
+        ref={video}
+        className="absolute inset-0 size-full object-cover"
+        playsInline
+        muted
+        autoPlay
+        aria-label="Image de la caméra"
+      />
+      {/* Voile dégradé pour la lisibilité des contrôles */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-black/60" />
+
+      {/* Barre du haut */}
+      <div className="pt-securite absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4">
+        <Link href="/a-propos" className="flex items-center gap-2 rounded-full bg-black/55 px-3 py-2 backdrop-blur-xl" aria-label="Courses +, à propos">
+          <span className="aurore grid size-7 place-items-center rounded-lg text-sm font-black">+</span>
+          <span className="font-bold tracking-tight">Courses +</span>
+          <Info aria-hidden className="size-4 opacity-70" />
+        </Link>
+        <div className="flex gap-2">
+          {lampe.dispo && (
+            <button
+              type="button"
+              onClick={basculerLampe}
+              aria-pressed={lampe.allumee}
+              aria-label={lampe.allumee ? "Éteindre la lampe" : "Allumer la lampe"}
+              className="grid size-12 place-items-center rounded-full bg-black/55 backdrop-blur-xl"
+            >
+              {lampe.allumee ? <FlashlightOff aria-hidden className="size-5" /> : <Flashlight aria-hidden className="size-5" />}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              enPause.current = true;
+              setSaisie(true);
+            }}
+            aria-label="Saisir le code-barres à la main"
+            className="grid size-12 place-items-center rounded-full bg-black/55 backdrop-blur-xl"
+          >
+            <Keyboard aria-hidden className="size-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Viseur */}
+      {!erreur && (
+        <div className={`absolute inset-0 flex flex-col items-center justify-center px-8 pb-24 transition-opacity duration-300 ${resultat || saisie ? "opacity-0" : ""}`} aria-hidden={Boolean(resultat || saisie)}>
+          <div className="relative aspect-[1.6] w-full max-w-sm">
+            {/* Lueur aurore à la détection */}
+            <AnimatePresence>
+              {lueur > 0 && (
+                <m.div
+                  key={lueur}
+                  aria-hidden
+                  className="absolute -inset-6 rounded-[36px]"
+                  style={{ background: "radial-gradient(closest-side, rgba(79,209,197,.55), rgba(35,160,106,.25), transparent)" }}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: [0, 1, 0], scale: [0.9, 1.05, 1.1] }}
+                  transition={{ duration: 0.9, ease: "easeOut" }}
+                />
+              )}
+            </AnimatePresence>
+            {/* Coins du cadre */}
+            {["left-0 top-0 border-l-4 border-t-4 rounded-tl-[28px]", "right-0 top-0 border-r-4 border-t-4 rounded-tr-[28px]", "bottom-0 left-0 border-b-4 border-l-4 rounded-bl-[28px]", "bottom-0 right-0 border-b-4 border-r-4 rounded-br-[28px]"].map((c) => (
+              <span key={c} aria-hidden className={`absolute size-12 border-white/90 ${c}`} />
+            ))}
+            {/* Ligne de visée */}
+            <div aria-hidden className="absolute inset-x-6 top-1/2 h-0.5 -translate-y-1/2">
+              <div className="ligne-viseur h-full rounded-full bg-gradient-to-r from-transparent via-[#4fd1c5] to-transparent shadow-[0_0_16px_2px_rgba(79,209,197,.7)]" />
+            </div>
+          </div>
+          <p className="mt-8 rounded-full bg-black/55 px-4 py-2 text-center text-sm font-medium backdrop-blur-xl" aria-live="polite">
+            {camera === "demarrage" ? "Ouverture de la caméra…" : "Placez le code-barres dans le cadre"}
+          </p>
+        </div>
+      )}
+
+      {/* Caméra indisponible : message humain + actions */}
+      {erreur && (
+        <div className="absolute inset-0 flex items-center justify-center bg-fond px-6 text-texte">
+          <div className="flex max-w-sm flex-col items-center text-center">
+            <div className="mb-4 grid size-16 place-items-center rounded-[22px] bg-accent-doux text-accent">
+              <erreur.Icone aria-hidden className="size-8" />
+            </div>
+            <h2 className="text-lg font-bold">{erreur.titre}</h2>
+            <p className="mt-2 text-doux">{erreur.texte}</p>
+            <div className="mt-6 flex w-full flex-col gap-2">
+              <button type="button" className={classeBoutonPrincipal} onClick={() => setSaisie(true)}>
+                <Keyboard aria-hidden className="size-5" /> Saisir le code
+              </button>
+              {camera !== "absente" && (
+                <button type="button" className={classeBoutonSecondaire} onClick={() => void demarrer()}>
+                  <RefreshCw aria-hidden className="size-5" /> Réessayer
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Les panneaux sont rendus dans <body> pour passer au-dessus de la navigation basse. */}
+      {portail &&
+        createPortal(
+          <>
+      <AnimatePresence>
+              {saisie && (
+                <SaisieManuelle
+                  fermer={() => {
+                    setSaisie(false);
+                    if (!resultat) enPause.current = false;
+                  }}
+                  valider={(code) => {
+                    setSaisie(false);
+                    void rechercher(code);
+                  }}
+                />
+              )}
+            </AnimatePresence>
+      
+            <AnimatePresence>
+              {resultat && (
+                <CarteResultat
+                  key="carte"
+                  resultat={resultat}
+                  fermer={fermerCarte}
+                  reessayer={() => void rechercher(resultat.etat === "trouve" ? resultat.produit.code : resultat.code)}
+                />
+              )}
+            </AnimatePresence>
+          </>,
+          document.body,
+        )}
+    </div>
+  );
+}

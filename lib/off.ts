@@ -1,0 +1,381 @@
+/**
+ * Accès à Open Food Facts (OFF).
+ *
+ * Documentation vérifiée : https://openfoodfacts.github.io/openfoodfacts-server/api/
+ * - Lecture produit : API v3  → /api/v3/product/{code}
+ * - Recherche       : API v2  → /api/v2/search (la v3 n'a pas de recherche)
+ * - Taxonomies      : API v2  → /api/v2/taxonomy
+ * Limites : 15 lectures/min/IP, 10 recherches/min/IP (+ limite globale → 503).
+ *
+ * Ce module contient :
+ *  1. des fonctions pures de normalisation (testées) ;
+ *  2. des fonctions d'appel réseau, utilisées uniquement par nos routes serveur.
+ */
+import type {
+  Candidat,
+  FicheAdditif,
+  GroupeNova,
+  Niveau,
+  NoteGreen,
+  NoteNutri,
+  Produit,
+  StatutAnalyse,
+} from "./types";
+
+/** Adresse de l'API (modifiable pour les tests locaux, ex. un faux serveur). */
+export const OFF_BASE = process.env.OFF_BASE_URL ?? "https://world.openfoodfacts.org";
+
+/** Champs demandés pour une fiche produit (noms vérifiés dans la doc et sur une réponse réelle). */
+export const CHAMPS_PRODUIT = [
+  "code",
+  "product_name",
+  "product_name_fr",
+  "generic_name_fr",
+  "brands",
+  "quantity",
+  "image_front_url",
+  "image_front_small_url",
+  "nutriscore_grade",
+  "nova_group",
+  "environmental_score_grade", // nouveau nom du Green-Score (déc. 2024)
+  "ecoscore_grade", // ancien nom, encore renvoyé par l'API
+  "ingredients_text_fr",
+  "ingredients_text",
+  "ingredients_analysis_tags",
+  "additives_tags",
+  "allergens_tags",
+  "traces_tags",
+  "labels_tags",
+  "origins",
+  "manufacturing_places",
+  "categories_tags",
+  "categories_hierarchy",
+  "nutrient_levels",
+  "nutriments",
+  "nutrition_data_per",
+  "last_modified_t",
+].join(",");
+
+/** Champs demandés pour les candidats « alternative » (réponse plus légère). */
+export const CHAMPS_CANDIDAT = [
+  "code",
+  "product_name",
+  "product_name_fr",
+  "brands",
+  "image_front_small_url",
+  "nutriscore_grade",
+  "nova_group",
+  "environmental_score_grade",
+  "ecoscore_grade",
+  "allergens_tags",
+  "traces_tags",
+  "additives_tags",
+  "ingredients_analysis_tags",
+].join(",");
+
+/** User-Agent exigé par Open Food Facts. Contact optionnel via OFF_CONTACT. */
+export function userAgent(): string {
+  const contact = process.env.OFF_CONTACT?.trim();
+  return `CoursesPlus/1.0 (Code Commun${contact ? `; ${contact}` : ""})`;
+}
+
+/* ------------------------------------------------------------------ */
+/* 1. Normalisation (fonctions pures)                                  */
+/* ------------------------------------------------------------------ */
+
+// Les réponses OFF sont peu typées : on lit prudemment.
+type Brut = Record<string, unknown>;
+
+const texte = (v: unknown): string | null =>
+  typeof v === "string" && v.trim() !== "" ? v.trim() : null;
+
+const tableau = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+
+const nombre = (v: unknown): number | undefined => {
+  const n = typeof v === "string" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : undefined;
+};
+
+export function lireNutriScore(v: unknown): NoteNutri | null {
+  const s = typeof v === "string" ? v.toLowerCase() : "";
+  return (["a", "b", "c", "d", "e"] as const).find((x) => x === s) ?? null;
+}
+
+export function lireGreenScore(v: unknown): NoteGreen | null {
+  const s = typeof v === "string" ? v.toLowerCase() : "";
+  return (["a-plus", "a", "b", "c", "d", "e", "f"] as const).find((x) => x === s) ?? null;
+}
+
+export function lireNova(v: unknown): GroupeNova | null {
+  const n = nombre(v);
+  return n === 1 || n === 2 || n === 3 || n === 4 ? n : null;
+}
+
+/**
+ * Traduit `ingredients_analysis_tags` (ex. "en:non-vegan", "en:palm-oil-free",
+ * "en:may-contain-palm-oil", "en:vegan-status-unknown").
+ */
+export function lireAnalyse(tags: string[]): Produit["analyse"] {
+  const statut = (oui: string, non: string, peutEtre: string): StatutAnalyse => {
+    if (tags.includes(oui)) return "oui";
+    if (tags.includes(non)) return "non";
+    if (tags.includes(peutEtre)) return "peut-etre";
+    return "inconnu";
+  };
+  return {
+    vegan: statut("en:vegan", "en:non-vegan", "en:maybe-vegan"),
+    vegetarien: statut("en:vegetarian", "en:non-vegetarian", "en:maybe-vegetarian"),
+    // Pour l'huile de palme, « oui » signifie « en contient ».
+    huileDePalme: statut("en:palm-oil", "en:palm-oil-free", "en:may-contain-palm-oil"),
+  };
+}
+
+function lireNiveaux(v: unknown): Produit["niveaux"] {
+  const res: Produit["niveaux"] = {};
+  if (v && typeof v === "object") {
+    for (const cle of ["fat", "saturated-fat", "sugars", "salt"] as const) {
+      const n = (v as Brut)[cle];
+      if (n === "low" || n === "moderate" || n === "high") res[cle] = n as Niveau;
+    }
+  }
+  return res;
+}
+
+/** Transforme une fiche OFF brute en `Produit` compact. */
+export function normaliserProduit(brut: Brut, code: string, maintenant = new Date()): Produit {
+  const n = (brut.nutriments ?? {}) as Brut;
+  const categories = tableau(brut.categories_hierarchy).length
+    ? tableau(brut.categories_hierarchy)
+    : tableau(brut.categories_tags);
+  const lastMod = nombre(brut.last_modified_t);
+  const boisson = categories.includes("en:beverages");
+  return {
+    code: texte(brut.code) ?? code,
+    nom: texte(brut.product_name_fr) ?? texte(brut.product_name) ?? texte(brut.generic_name_fr),
+    marque: texte(brut.brands)?.split(",")[0].trim() ?? null,
+    quantite: texte(brut.quantity),
+    image: texte(brut.image_front_url),
+    imagePetite: texte(brut.image_front_small_url) ?? texte(brut.image_front_url),
+    nutriScore: lireNutriScore(brut.nutriscore_grade),
+    nova: lireNova(brut.nova_group),
+    greenScore: lireGreenScore(brut.environmental_score_grade) ?? lireGreenScore(brut.ecoscore_grade),
+    ingredients: texte(brut.ingredients_text_fr) ?? texte(brut.ingredients_text),
+    allergenes: tableau(brut.allergens_tags),
+    traces: tableau(brut.traces_tags),
+    additifs: tableau(brut.additives_tags),
+    labels: tableau(brut.labels_tags),
+    origine: texte(brut.origins),
+    lieuxFabrication: texte(brut.manufacturing_places),
+    categories,
+    niveaux: lireNiveaux(brut.nutrient_levels),
+    nutriments: {
+      energieKcal: nombre(n["energy-kcal_100g"]),
+      matieresGrasses: nombre(n["fat_100g"]),
+      acidesGrasSatures: nombre(n["saturated-fat_100g"]),
+      glucides: nombre(n["carbohydrates_100g"]),
+      sucres: nombre(n["sugars_100g"]),
+      fibres: nombre(n["fiber_100g"]),
+      proteines: nombre(n["proteins_100g"]),
+      sel: nombre(n["salt_100g"]),
+    },
+    pour: brut.nutrition_data_per === "100ml" || boisson ? "100ml" : "100g",
+    boisson,
+    analyse: lireAnalyse(tableau(brut.ingredients_analysis_tags)),
+    majOff: lastMod ? new Date(lastMod * 1000).toISOString() : null,
+    luLe: maintenant.toISOString(),
+  };
+}
+
+export function normaliserCandidat(brut: Brut): Candidat | null {
+  const code = texte(brut.code);
+  const nom = texte(brut.product_name_fr) ?? texte(brut.product_name);
+  if (!code || !nom) return null;
+  return {
+    code,
+    nom,
+    marque: texte(brut.brands)?.split(",")[0].trim() ?? null,
+    imagePetite: texte(brut.image_front_small_url),
+    nutriScore: lireNutriScore(brut.nutriscore_grade),
+    nova: lireNova(brut.nova_group),
+    greenScore: lireGreenScore(brut.environmental_score_grade) ?? lireGreenScore(brut.ecoscore_grade),
+    allergenes: tableau(brut.allergens_tags),
+    traces: tableau(brut.traces_tags),
+    additifs: tableau(brut.additives_tags),
+    analyse: lireAnalyse(tableau(brut.ingredients_analysis_tags)),
+  };
+}
+
+/** Fonctions des additifs (taxonomie OFF `additives_classes`) en français. */
+export const FONCTIONS_ADDITIFS: Record<string, string> = {
+  "en:acid": "acidifiant",
+  "en:acidity-regulator": "correcteur d'acidité",
+  "en:anti-caking-agent": "antiagglomérant",
+  "en:anti-foaming-agent": "antimoussant",
+  "en:antioxidant": "antioxydant",
+  "en:bulking-agent": "agent de charge",
+  "en:carrier": "support",
+  "en:colour": "colorant",
+  "en:colour-retention-agent": "stabilisateur de couleur",
+  "en:emulsifier": "émulsifiant",
+  "en:emulsifying-salts": "sels de fonte",
+  "en:firming-agent": "affermissant",
+  "en:flavour-enhancer": "exhausteur de goût",
+  "en:flour-treatment-agent": "agent de traitement de la farine",
+  "en:foaming-agent": "agent moussant",
+  "en:gelling-agent": "gélifiant",
+  "en:glazing-agent": "agent d'enrobage",
+  "en:humectant": "humectant",
+  "en:modified-starch": "amidon modifié",
+  "en:packaging-gas": "gaz d'emballage",
+  "en:preservative": "conservateur",
+  "en:propellant": "gaz propulseur",
+  "en:raising-agent": "poudre à lever",
+  "en:sequestrant": "séquestrant",
+  "en:stabiliser": "stabilisant",
+  "en:sweetener": "édulcorant",
+  "en:thickener": "épaississant",
+  "en:coagulant": "coagulant",
+};
+
+const GROUPES_POPULATION: Record<string, string> = {
+  "en:infants": "nourrissons",
+  "en:toddlers": "jeunes enfants",
+  "en:children": "enfants",
+  "en:adolescents": "adolescents",
+  "en:adults": "adultes",
+  "en:elderly": "personnes âgées",
+};
+
+/** Lit une propriété de taxonomie, d'abord en français puis en anglais. */
+function prop(entree: Brut, cle: string): string | null {
+  const v = entree[cle] as Record<string, string> | undefined;
+  return v ? (texte(v.fr) ?? texte(v.en)) : null;
+}
+
+const liste = (s: string | null): string[] =>
+  s ? s.split(",").map((x) => x.trim()).filter(Boolean) : [];
+
+/** Transforme une entrée de la taxonomie des additifs en fiche lisible. */
+export function normaliserAdditif(tag: string, entree: Brut | undefined): FicheAdditif {
+  const code = tag.replace(/^en:/, "").toUpperCase();
+  if (!entree) return { tag, nom: code, fonctions: [], evaluation: null };
+  const risqueBrut = prop(entree, "efsa_evaluation_overexposure_risk");
+  const risque =
+    risqueBrut === "en:high" ? "eleve" : risqueBrut === "en:moderate" ? "modere" : risqueBrut === "en:no" ? "aucun" : null;
+  const date = prop(entree, "efsa_evaluation_date");
+  let url = prop(entree, "efsa_evaluation_url");
+  if (url && !/^https?:\/\//.test(url)) url = `https://${url}`;
+  const aEvaluation = risque !== null || date !== null || url !== null;
+  return {
+    tag,
+    nom: prop(entree, "name") ?? code,
+    fonctions: liste(prop(entree, "additives_classes")).map((c) => FONCTIONS_ADDITIFS[c] ?? c.replace(/^en:/, "")),
+    evaluation: aEvaluation
+      ? {
+          risque,
+          date,
+          url,
+          titre: prop(entree, "efsa_evaluation"),
+          groupes95e: liste(prop(entree, "efsa_evaluation_exposure_95th_greater_than_adi"))
+            .filter((g) => g !== "en:no-group")
+            .map((g) => GROUPES_POPULATION[g] ?? g.replace(/^en:/, "")),
+        }
+      : null,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* 2. Appels réseau (serveur uniquement)                               */
+/* ------------------------------------------------------------------ */
+
+export class ErreurOff extends Error {
+  constructor(
+    message: string,
+    public temporaire: boolean,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Espacement minimal entre deux appels sortants d'une même instance,
+ * pour ne jamais envoyer de rafale vers Open Food Facts.
+ */
+const ESPACEMENT_MS = 250;
+let prochainCreneau = 0;
+async function attendreCreneau() {
+  const maintenant = Date.now();
+  const attente = Math.max(0, prochainCreneau - maintenant);
+  prochainCreneau = Math.max(maintenant, prochainCreneau) + ESPACEMENT_MS;
+  if (attente > 0) await new Promise((r) => setTimeout(r, attente));
+}
+
+async function appelerOff(url: string, delaiMs = 8000): Promise<Response> {
+  await attendreCreneau();
+  try {
+    return await fetch(url, {
+      headers: { "User-Agent": userAgent(), Accept: "application/json" },
+      signal: AbortSignal.timeout(delaiMs),
+      // Pas d'option `cache` ici : le cache est géré par « use cache » dans les routes et par le CDN.
+    });
+  } catch (e) {
+    console.error("[off] appel impossible :", (e as Error)?.message);
+    throw new ErreurOff("Open Food Facts ne répond pas pour le moment.", true);
+  }
+}
+
+/** Lit un produit. Renvoie `null` si le produit n'existe pas dans la base. */
+export async function lireProduitOff(code: string): Promise<Produit | null> {
+  const url = `${OFF_BASE}/api/v3/product/${encodeURIComponent(code)}?fields=${CHAMPS_PRODUIT}&lc=fr&cc=fr`;
+  const rep = await appelerOff(url);
+  if (rep.status === 404) return null;
+  if (rep.status === 429 || rep.status >= 500) {
+    throw new ErreurOff("Open Food Facts est très sollicité, réessayez dans un instant.", true);
+  }
+  const json = (await rep.json().catch(() => null)) as Brut | null;
+  if (!json) throw new ErreurOff("Réponse illisible d'Open Food Facts.", true);
+  const resultat = (json.result as Brut | undefined)?.id;
+  if (json.status === "failure" || resultat === "product_not_found" || !json.product) return null;
+  return normaliserProduit(json.product as Brut, code);
+}
+
+/** Cherche des produits populaires d'une catégorie (France). */
+export async function chercherCategorieOff(categorie: string, taille = 100): Promise<Candidat[]> {
+  const params = new URLSearchParams({
+    categories_tags: categorie,
+    countries_tags: "en:france",
+    fields: CHAMPS_CANDIDAT,
+    page_size: String(taille),
+    sort_by: "popularity_key",
+  });
+  const rep = await appelerOff(`${OFF_BASE}/api/v2/search?${params}`, 10000);
+  if (!rep.ok) throw new ErreurOff("La recherche Open Food Facts est indisponible.", true);
+  const json = (await rep.json().catch(() => null)) as { products?: Brut[] } | null;
+  return (json?.products ?? []).map(normaliserCandidat).filter((c): c is Candidat => c !== null);
+}
+
+/** Récupère les fiches de plusieurs additifs depuis la taxonomie OFF. */
+export async function lireAdditifsOff(tags: string[]): Promise<FicheAdditif[]> {
+  const params = new URLSearchParams({
+    tagtype: "additives",
+    tags: tags.join(","),
+    fields:
+      "name,additives_classes,efsa_evaluation,efsa_evaluation_date,efsa_evaluation_url,efsa_evaluation_overexposure_risk,efsa_evaluation_exposure_95th_greater_than_adi",
+    lc: "fr,en",
+  });
+  const rep = await appelerOff(`${OFF_BASE}/api/v2/taxonomy?${params}`);
+  if (!rep.ok) throw new ErreurOff("Les fiches additifs sont indisponibles.", true);
+  const json = ((await rep.json().catch(() => null)) ?? {}) as Record<string, Brut>;
+  return tags.map((t) => normaliserAdditif(t, json[t]));
+}
+
+/** Lien vers la fiche OFF (pour consulter ou compléter). */
+export function lienOff(code: string): string {
+  return `${OFF_BASE}/product/${code}`;
+}
+
+/** Lien pour ajouter un produit inconnu sur Open Food Facts. */
+export function lienAjoutOff(code: string): string {
+  return `https://fr.openfoodfacts.org/cgi/product.pl?type=add&code=${code}`;
+}
