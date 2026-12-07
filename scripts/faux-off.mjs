@@ -61,6 +61,16 @@ http
       res.statusCode = 404;
       return res.end(JSON.stringify({ code, status: "failure", result: { id: "product_not_found" }, errors: [] }));
     }
+    if (url.pathname === "/prix/api/v1/prices") {
+      const items = url.searchParams.get("product_code") === produit.code
+        ? [
+            { price: 3.89, currency: "EUR", date: "2026-11-28", price_is_discounted: false, location: { type: "OSM", osm_brand: "Carrefour", osm_address_city: "Lyon", osm_address_country_code: "FR" } },
+            { price: 3.49, currency: "EUR", date: "2026-11-12", price_is_discounted: true, location: { type: "OSM", osm_name: "Intermarché", osm_address_city: "Nantes", osm_address_country_code: "FR" } },
+            { price: 4.15, currency: "EUR", date: "2026-10-03", price_is_discounted: false, location: { type: "ONLINE" } },
+          ]
+        : [];
+      return res.end(JSON.stringify({ items, page: 1, pages: 1, size: items.length, total: items.length }));
+    }
     if (url.pathname === "/api/v2/search") return res.end(JSON.stringify({ count: candidats.length, products: candidats }));
     if (url.pathname === "/api/v2/taxonomy")
       return res.end(

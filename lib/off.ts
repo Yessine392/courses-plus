@@ -19,6 +19,7 @@ import type {
   NoteGreen,
   NoteNutri,
   Produit,
+  PrixReleve,
   StatutAnalyse,
 } from "./types";
 import { Limiteur, obtenirCreneau, TropDAppels } from "./limiteur";
@@ -344,6 +345,7 @@ const LIMITES = {
   beaute: new Limiteur(13),
   recherche: new Limiteur(8),
   taxonomie: new Limiteur(20),
+  prix: new Limiteur(20),
 };
 type TypeAppel = keyof typeof LIMITES;
 
@@ -444,4 +446,42 @@ export function lienOff(code: string, famille: Produit["famille"] = "aliment"): 
 /** Lien pour ajouter un produit inconnu sur Open Food Facts. */
 export function lienAjoutOff(code: string): string {
   return `https://fr.openfoodfacts.org/cgi/product.pl?type=add&code=${code}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Open Prices (prix relevés par la communauté)                         */
+/* ------------------------------------------------------------------ */
+
+/** API Open Prices (lecture sans compte). */
+export const PRIX_BASE = process.env.PRIX_BASE_URL ?? "https://prices.openfoodfacts.org";
+
+/** Normalise un relevé Open Prices ; `null` s'il est inutilisable. */
+export function normaliserPrix(brut: Brut): PrixReleve | null {
+  const prix = nombre(brut.price);
+  const devise = texte(brut.currency);
+  const date = texte(brut.date);
+  if (prix === undefined || prix <= 0 || !devise || !date) return null;
+  const lieu = (brut.location ?? {}) as Brut;
+  return {
+    prix,
+    devise,
+    date,
+    promo: brut.price_is_discounted === true,
+    magasin: texte(lieu.osm_brand) ?? texte(lieu.osm_name),
+    ville: texte(lieu.osm_address_city),
+    pays: texte(lieu.osm_address_country_code),
+    enLigne: lieu.type === "ONLINE",
+  };
+}
+
+/** Derniers prix relevés pour un produit (en euros), du plus récent au plus ancien. */
+export async function lirePrixOff(code: string): Promise<PrixReleve[]> {
+  const params = new URLSearchParams({ product_code: code, currency: "EUR", order_by: "-date", size: "50" });
+  const rep = await appelerOff(`${PRIX_BASE}/api/v1/prices?${params}`, "prix");
+  if (!rep.ok) throw new ErreurOff("Open Prices est indisponible pour le moment.", true);
+  const json = (await rep.json().catch(() => null)) as { items?: Brut[] } | null;
+  return (json?.items ?? [])
+    .map(normaliserPrix)
+    .filter((p): p is PrixReleve => p !== null)
+    .sort((a, b) => b.date.localeCompare(a.date));
 }

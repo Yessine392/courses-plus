@@ -57,6 +57,13 @@ export default function APropos() {
             européen sur les cosmétiques oblige à nommer.
           </p>
           <p>
+            Les prix affichés sur les fiches viennent d&apos;
+            <a className={lien} href="https://prices.openfoodfacts.org/" target="_blank" rel="noreferrer">
+              Open Prices
+            </a>
+            , où chacun peut photographier une étiquette de rayon ou un ticket. Courses + les lit sans demander votre position.
+          </p>
+          <p>
             Les informations sur les additifs (fonction, évaluation de l&apos;Autorité européenne de sécurité des aliments) sont celles
             qu&apos;Open Food Facts publie ; nous les citons sans y ajouter de note « maison ». Les repères faible / modéré / élevé
             suivent les seuils officiels de l&apos;étiquetage nutritionnel britannique, utilisés par Open Food Facts.

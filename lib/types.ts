@@ -95,3 +95,15 @@ export interface FicheAdditif {
     groupes95e: string[]; // groupes dont l'exposition (95e percentile) dépasse la DJA
   } | null;
 }
+
+/** Prix relevé par la communauté (Open Prices). */
+export interface PrixReleve {
+  prix: number;
+  devise: string; // ex. "EUR"
+  date: string; // AAAA-MM-JJ
+  promo: boolean;
+  magasin: string | null;
+  ville: string | null;
+  pays: string | null; // code ISO, ex. "FR"
+  enLigne: boolean;
+}

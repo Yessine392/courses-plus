@@ -35,7 +35,7 @@ Un faux serveur Open Food Facts est fourni (produit connu : `3017624010701`, tou
 
 ```bash
 node scripts/faux-off.mjs
-OFF_BASE_URL=http://localhost:4100 OBF_BASE_URL=http://localhost:4100/obf npm run dev
+OFF_BASE_URL=http://localhost:4100 OBF_BASE_URL=http://localhost:4100/obf PRIX_BASE_URL=http://localhost:4100/prix npm run dev
 ```
 
 ### Tests et vérifications

@@ -21,6 +21,7 @@ import { BarresNutrition } from "./BarresNutrition";
 import { ImageProduit } from "./ImageProduit";
 import { Ingredients } from "./Ingredients";
 import { ParfumsAllergisants } from "./ParfumsAllergisants";
+import { PrixCommunaute } from "./PrixCommunaute";
 import { TroisNotes } from "./Notes";
 import { Section } from "./Section";
 import { Verdict } from "./Verdict";
@@ -102,6 +103,7 @@ export function FicheProduit({ produit, depuisCache }: { produit: Produit; depui
     beaute ? null : <Section key="additifs" titre={`Additifs${produit.ingredients ? ` (${produit.additifs.length})` : ""}`} id="titre-additifs" icone={<FlaskConical aria-hidden className="size-5 text-accent" />}>
       {produit.ingredients ? <Additifs tags={produit.additifs} /> : <p className="text-doux">Impossible de détecter les additifs sans la liste des ingrédients.</p>}
     </Section>,
+    beaute ? null : <PrixCommunaute key="prix" code={produit.code} />,
     beaute ? null : <Section key="nutrition" titre="Nutrition" id="titre-nutrition" icone={<BarChart3 aria-hidden className="size-5 text-accent" />}>
       <BarresNutrition produit={produit} />
     </Section>,
