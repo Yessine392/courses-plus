@@ -18,6 +18,17 @@ Données : [Open Food Facts](https://world.openfoodfacts.org) (base sous licence
 - Produit inconnu : lien pour l'ajouter sur Open Food Facts.
 - PWA installable (manifeste, icônes, service worker, page hors ligne).
 
+## Nouveautés (v2)
+
+- **Cosmétiques** : un code inconnu d'Open Food Facts est cherché dans Open Beauty Facts. Fiche adaptée, avec les 26 parfums allergisants à déclaration obligatoire repérés dans les ingrédients, et un critère « Signaler les parfums allergisants ».
+- **Prix relevés par la communauté** (Open Prices, lecture seule) : prix habituel et derniers relevés, sans compte ni position demandée.
+- **Bilan de la liste** : répartition Nutri-Score et NOVA des produits scannés, et produits à remplacer avec un lien vers leurs alternatives.
+- **Partage de la liste** par lien ou code QR, sans serveur : la liste est dans la partie `#` du lien, que le navigateur n'envoie jamais.
+- **Fiche produit sur `/produit/{code}`**, rendue par le serveur et gardée en cache comme une page statique. `/produit?code=…` reste la version hors ligne (lecture de l'historique).
+- **Plus rapide** : écran de scan allégé (panneaux et animations chargés à la demande), moteur de détection non téléchargé sans caméra.
+- **Plus robuste** : limiteur d'appels vers Open Food Facts (pause d'une minute après un refus), service worker versionné à chaque déploiement.
+- **Vérification automatique** à chaque pull request : lint, tests unitaires, build, tests de bout en bout (Playwright) et Lighthouse CI.
+
 ## Lancer en local
 
 Prérequis : Node.js 20.9 ou plus récent.
@@ -41,10 +52,14 @@ OFF_BASE_URL=http://localhost:4100 OBF_BASE_URL=http://localhost:4100/obf PRIX_B
 ### Tests et vérifications
 
 ```bash
-npm test             # tests unitaires (Vitest) : critères, allergènes, alternatives, normalisation OFF
+npm test             # tests unitaires (Vitest) : critères, allergènes, alternatives, normalisation OFF, partage, prix…
 npm run lint
 npm run build
+npm run e2e          # tests de bout en bout (Playwright) sur l'appli construite, avec le faux Open Food Facts
+npx @lhci/cli autorun   # Lighthouse sur les pages principales (configuration : lighthouserc.cjs)
 ```
+
+Les mêmes vérifications tournent sur GitHub à chaque pull request (`.github/workflows/verification.yml`).
 
 ## Déployer sur Vercel
 
@@ -61,6 +76,9 @@ app/                  pages (scan, produit, liste, historique, comparer, critèr
 app/api/produit/      proxy Open Food Facts avec cache 24 h
 app/api/alternatives/ recherche de produits mieux notés dans la catégorie
 app/api/additifs/     fiches additifs (taxonomie Open Food Facts)
+app/api/prix/         prix relevés (Open Prices), cache 6 h
+app/produit/[code]/   fiche rendue par le serveur et mise en cache
+app/liste/importer/   import d'une liste partagée
 components/           interface
 lib/off.ts            appels et normalisation Open Food Facts
 lib/scanner.ts        caméra + détection (BarcodeDetector natif ou ZXing WebAssembly)
@@ -69,8 +87,13 @@ lib/alternatives.ts   choix des alternatives
 lib/allergenes.ts     allergènes réglementaires et surlignage
 lib/nutrition.ts      repères faible / modéré / élevé
 lib/db.ts             IndexedDB (historique, favoris, liste)
+lib/limiteur.ts       limiteur d'appels vers Open Food Facts
+lib/cosmetiques.ts    parfums allergisants (cosmétiques)
+lib/bilan.ts          bilan de la liste
+lib/partage.ts        encodage de la liste dans un lien
 scripts/sw.modele.js  service worker (hors ligne), copié en public/sw.js avec une version à chaque build
 tests/                tests unitaires
+e2e/                  tests de bout en bout (Playwright)
 docs/                 conception, texte Code Commun, pistes v2, recette sur téléphone
 ```
 
