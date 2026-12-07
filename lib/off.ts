@@ -3,7 +3,7 @@
  *
  * Documentation vérifiée : https://openfoodfacts.github.io/openfoodfacts-server/api/
  * - Lecture produit : API v3  → /api/v3/product/{code}
- * - Recherche       : API v2  → /api/v2/search (la v3 n'a pas de recherche)
+ * - Recherche       : Search-a-licious → search.openfoodfacts.org/search
  * - Taxonomies      : API v2  → /api/v2/taxonomy
  * Limites : 15 lectures/min/IP, 10 recherches/min/IP (+ limite globale → 503).
  *
@@ -84,6 +84,10 @@ export const CHAMPS_PRODUIT = [
 /** Champs demandés pour les candidats « alternative » (réponse plus légère). */
 export const CHAMPS_CANDIDAT = [
   "code",
+  "ingredients_n",
+  "allergens",
+  "traces",
+  "additives",
   "product_name",
   "product_name_fr",
   "brands",
@@ -213,6 +217,12 @@ export function normaliserProduit(brut: Brut, code: string, maintenant = new Dat
   };
 }
 
+/** Marque : « Ferrero, X » (API produit) ou ["xx:Ferrero"] (Search-a-licious). */
+export function lireMarque(v: unknown): string | null {
+  const brute = Array.isArray(v) ? texte(v[0]) : texte(v)?.split(",")[0];
+  return brute ? brute.replace(/^[a-z]{2}:/, "").trim() || null : null;
+}
+
 export function normaliserCandidat(brut: Brut): Candidat | null {
   const code = texte(brut.code);
   const nom = texte(brut.product_name_fr) ?? texte(brut.product_name);
@@ -220,15 +230,18 @@ export function normaliserCandidat(brut: Brut): Candidat | null {
   return {
     code,
     nom,
-    marque: texte(brut.brands)?.split(",")[0].trim() ?? null,
+    marque: lireMarque(brut.brands),
     imagePetite: texte(brut.image_front_small_url),
     nutriScore: lireNutriScore(brut.nutriscore_grade),
     nova: lireNova(brut.nova_group),
     greenScore: lireGreenScore(brut.environmental_score_grade) ?? lireGreenScore(brut.ecoscore_grade),
-    allergenes: tableau(brut.allergens_tags),
-    traces: tableau(brut.traces_tags),
-    additifs: tableau(brut.additives_tags),
+    // Search-a-licious nomme ces champs « allergens », « traces »… ; l'API produit « allergens_tags »…
+    allergenes: tableau(brut.allergens_tags).length ? tableau(brut.allergens_tags) : tableau(brut.allergens),
+    traces: tableau(brut.traces_tags).length ? tableau(brut.traces_tags) : tableau(brut.traces),
+    additifs: tableau(brut.additives_tags).length ? tableau(brut.additives_tags) : tableau(brut.additives),
     analyse: lireAnalyse(tableau(brut.ingredients_analysis_tags)),
+    // Sans liste d'ingrédients, les allergènes ne peuvent pas être vérifiés.
+    ingredientsConnus: (nombre(brut.ingredients_n) ?? 0) > 0 || Boolean(texte(brut.ingredients_text)),
   };
 }
 
@@ -408,19 +421,30 @@ async function lireDansBase(code: string, base: "produit" | "beaute"): Promise<P
   return base === "beaute" ? { ...produit, famille: "beaute" } : produit;
 }
 
-/** Cherche des produits populaires d'une catégorie (France). */
-export async function chercherCategorieOff(categorie: string, taille = 100): Promise<Candidat[]> {
+/**
+ * Adresse de Search-a-licious, le moteur de recherche d'Open Food Facts.
+ * Depuis fin 2026, /api/v2/search est réservé aux personnes connectées ;
+ * la doc OFF renvoie vers Search-a-licious pour la recherche.
+ */
+export const OFF_RECHERCHE = process.env.OFF_SEARCH_URL ?? "https://search.openfoodfacts.org";
+
+/**
+ * Cherche les produits les plus scannés d'une catégorie vendus en France,
+ * en ne gardant que les Nutri-Scores listés dans `notesAdmises`.
+ */
+export async function chercherCategorieOff(categorie: string, notesAdmises: string[], taille = 100): Promise<Candidat[]> {
+  const filtres = [`categories:"${categorie}"`, `countries:"en:france"`];
+  if (notesAdmises.length) filtres.push(`nutriscore_grade:(${notesAdmises.join(" OR ")})`);
   const params = new URLSearchParams({
-    categories_tags: categorie,
-    countries_tags: "en:france",
+    q: filtres.join(" AND "),
     fields: CHAMPS_CANDIDAT,
     page_size: String(taille),
-    sort_by: "popularity_key",
+    sort_by: "-unique_scans_n",
   });
-  const rep = await appelerOff(`${OFF_BASE}/api/v2/search?${params}`, "recherche", 10000);
+  const rep = await appelerOff(`${OFF_RECHERCHE}/search?${params}`, "recherche", 10000);
   if (!rep.ok) throw new ErreurOff("La recherche Open Food Facts est indisponible.", true);
-  const json = (await rep.json().catch(() => null)) as { products?: Brut[] } | null;
-  return (json?.products ?? []).map(normaliserCandidat).filter((c): c is Candidat => c !== null);
+  const json = (await rep.json().catch(() => null)) as { hits?: Brut[]; products?: Brut[] } | null;
+  return (json?.hits ?? json?.products ?? []).map(normaliserCandidat).filter((c): c is Candidat => c !== null);
 }
 
 /** Récupère les fiches de plusieurs additifs depuis la taxonomie OFF. */

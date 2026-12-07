@@ -14,12 +14,12 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL: "http://localhost:3100", trace: "off", ...devices["Pixel 7"] },
   webServer: [
-    { command: "node scripts/faux-off.mjs", url: `${FAUX}/api/v2/search`, reuseExistingServer: !process.env.CI },
+    { command: "node scripts/faux-off.mjs", url: `${FAUX}/search`, reuseExistingServer: !process.env.CI },
     {
       command: "npx next start -p 3100",
       url: "http://localhost:3100/a-propos",
       reuseExistingServer: !process.env.CI,
-      env: { OFF_BASE_URL: FAUX, OBF_BASE_URL: `${FAUX}/obf`, PRIX_BASE_URL: `${FAUX}/prix` },
+      env: { OFF_BASE_URL: FAUX, OFF_SEARCH_URL: FAUX, OBF_BASE_URL: `${FAUX}/obf`, PRIX_BASE_URL: `${FAUX}/prix` },
     },
   ],
 });

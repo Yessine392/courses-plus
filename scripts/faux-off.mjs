@@ -1,7 +1,9 @@
 // Faux serveur Open Food Facts pour tester l'appli sans réseau :
-//   node scripts/faux-off.mjs   puis   OFF_BASE_URL=http://localhost:4100 npm run dev
-// Codes connus : 3017624010701 (pâte à tartiner) ; 3600523614455 (gel douche, sous /obf,
-// avec OBF_BASE_URL=http://localhost:4100/obf) ; tout autre code → produit inconnu.
+//   node scripts/faux-off.mjs   puis
+//   OFF_BASE_URL=http://localhost:4100 OFF_SEARCH_URL=http://localhost:4100 \
+//   OBF_BASE_URL=http://localhost:4100/obf PRIX_BASE_URL=http://localhost:4100/prix npm run dev
+// Codes connus : 3017624010701 (pâte à tartiner) ; 3600523614455 (gel douche, Open Beauty Facts
+// sous /obf) ; tout autre code → produit inconnu. Prix Open Prices sous /prix.
 import http from "node:http";
 
 const produit = {
@@ -71,7 +73,8 @@ http
         : [];
       return res.end(JSON.stringify({ items, page: 1, pages: 1, size: items.length, total: items.length }));
     }
-    if (url.pathname === "/api/v2/search") return res.end(JSON.stringify({ count: candidats.length, products: candidats }));
+    // Search-a-licious (recherche) : réponse au format { hits: [...] }
+    if (url.pathname === "/search") return res.end(JSON.stringify({ count: candidats.length, hits: candidats.map((c) => ({ ingredients_n: 3, ...c })) }));
     if (url.pathname === "/api/v2/taxonomy")
       return res.end(
         JSON.stringify({

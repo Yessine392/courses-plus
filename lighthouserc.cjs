@@ -9,7 +9,7 @@ const FAUX = "http://localhost:4100";
 module.exports = {
   ci: {
     collect: {
-      startServerCommand: `node scripts/faux-off.mjs & OFF_BASE_URL=${FAUX} OBF_BASE_URL=${FAUX}/obf PRIX_BASE_URL=${FAUX}/prix npx next start -p 3200`,
+      startServerCommand: `node scripts/faux-off.mjs & OFF_BASE_URL=${FAUX} OFF_SEARCH_URL=${FAUX} OBF_BASE_URL=${FAUX}/obf PRIX_BASE_URL=${FAUX}/prix npx next start -p 3200`,
       startServerReadyPattern: "Ready",
       url: [
         "http://localhost:3200/",
