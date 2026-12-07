@@ -69,7 +69,7 @@ lib/alternatives.ts   choix des alternatives
 lib/allergenes.ts     allergènes réglementaires et surlignage
 lib/nutrition.ts      repères faible / modéré / élevé
 lib/db.ts             IndexedDB (historique, favoris, liste)
-public/sw.js          service worker (hors ligne)
+scripts/sw.modele.js  service worker (hors ligne), copié en public/sw.js avec une version à chaque build
 tests/                tests unitaires
 docs/                 conception, texte Code Commun, pistes v2, recette sur téléphone
 ```

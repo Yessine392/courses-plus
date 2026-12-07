@@ -40,3 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 /public/zxing/
+
+# service worker généré au build (modèle : scripts/sw.modele.js)
+/public/sw.js

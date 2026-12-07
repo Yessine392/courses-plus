@@ -1,11 +1,13 @@
 /*
- * Service worker de Courses +.
+ * Service worker de Courses + (modèle : public/sw.js est généré au build).
  * - Pages : réseau d'abord, copie en cache en repli (hors ligne).
  * - Fichiers statiques de Next.js, polices, moteur ZXing : cache d'abord (immuables).
  * - Photos Open Food Facts : cache d'abord, 150 images au plus.
  * - API : jamais mise en cache ici (l'historique local sert de copie hors ligne).
  */
-const VERSION = "v1";
+// Remplacé à chaque build par scripts/generer-sw.mjs : un nouveau déploiement
+// crée de nouveaux caches et efface les anciens (fichiers périmés compris).
+const VERSION = "__VERSION__";
 const CACHE_PAGES = `pages-${VERSION}`;
 const CACHE_STATIQUE = `statique-${VERSION}`;
 const CACHE_IMAGES = `images-${VERSION}`;
@@ -33,9 +35,10 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+/** Garde au plus `max` entrées (les plus anciennes partent d'abord ; le moteur de scan est toujours gardé). */
 async function limiter(nomCache, max) {
   const cache = await caches.open(nomCache);
-  const cles = await cache.keys();
+  const cles = (await cache.keys()).filter((r) => !new URL(r.url).pathname.startsWith("/zxing/"));
   for (const cle of cles.slice(0, Math.max(0, cles.length - max))) await cache.delete(cle);
 }
 
@@ -72,7 +75,7 @@ self.addEventListener("fetch", (e) => {
         const trouve = await cache.match(req);
         if (trouve) return trouve;
         const rep = await fetch(req);
-        if (rep.ok) cache.put(req, rep.clone());
+        if (rep.ok) cache.put(req, rep.clone()).then(() => limiter(CACHE_STATIQUE, 250));
         return rep;
       }),
     );
