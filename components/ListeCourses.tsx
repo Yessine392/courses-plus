@@ -7,18 +7,20 @@ import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { Check, ListChecks, Plus, ScanLine, Trash2, X } from "lucide-react";
+import { Check, ListChecks, Plus, ScanLine, Share2, Trash2, X } from "lucide-react";
 import { ajouterArticle, lireListe, majArticle, retirerArticle, retirerCoches, type ArticleListe } from "@/lib/db";
 import { useDonneesLocales } from "@/lib/hooks";
 import { BilanListe } from "./BilanListe";
 import { EnTetePage } from "./EnTetePage";
 import { classeBoutonSecondaire, EtatMessage } from "./EtatMessage";
 import { ImageProduit } from "./ImageProduit";
+import { PartageListe } from "./PartageListe";
 import { PastilleNutri } from "./Notes";
 
 export function ListeCourses() {
   const { donnees: articles, pret } = useDonneesLocales(lireListe, [] as ArticleListe[]);
   const [texte, setTexte] = useState("");
+  const [partage, setPartage] = useState(false);
   const aCocher = articles.filter((a) => !a.coche);
   const coches = articles.filter((a) => a.coche);
 
@@ -36,8 +38,15 @@ export function ListeCourses() {
         titre="Ma liste"
         droite={
           articles.length > 0 && (
-            <span className="rounded-full bg-accent-doux px-3 py-1 text-sm font-semibold text-accent" aria-label={`${coches.length} articles cochés sur ${articles.length}`}>
-              {coches.length} / {articles.length}
+            <span className="flex items-center gap-2">
+              <span className="rounded-full bg-accent-doux px-3 py-1 text-sm font-semibold text-accent" aria-label={`${coches.length} articles cochés sur ${articles.length}`}>
+                {coches.length} / {articles.length}
+              </span>
+              {aCocher.length > 0 && (
+                <button type="button" onClick={() => setPartage(true)} aria-label="Partager la liste" className="grid size-11 place-items-center rounded-full text-accent hover:bg-bordure">
+                  <Share2 aria-hidden className="size-5" />
+                </button>
+              )}
             </span>
           )
         }
@@ -92,6 +101,7 @@ export function ListeCourses() {
       <div className="mt-6">
         <BilanListe />
       </div>
+      {partage && <PartageListe articles={articles} fermer={() => setPartage(false)} />}
     </div>
   );
 }

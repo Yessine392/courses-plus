@@ -11,7 +11,7 @@ const VERSION = "__VERSION__";
 const CACHE_PAGES = `pages-${VERSION}`;
 const CACHE_STATIQUE = `statique-${VERSION}`;
 const CACHE_IMAGES = `images-${VERSION}`;
-const PAGES = ["/", "/liste", "/historique", "/criteres", "/comparer", "/produit", "/a-propos", "/hors-ligne.html"];
+const PAGES = ["/", "/liste", "/liste/importer", "/historique", "/criteres", "/comparer", "/produit", "/a-propos", "/hors-ligne.html"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
