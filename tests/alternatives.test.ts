@@ -81,3 +81,10 @@ describe("candidats Search-a-licious", () => {
     expect(res.map((c) => c.code)).toEqual(["31"]);
   });
 });
+
+describe("NOVA inconnu", () => {
+  it("à Nutri-Score égal, un produit sans NOVA ne se fait pas « battre » par un NOVA connu", () => {
+    expect(estMeilleur({ nutriScore: "e", nova: 4 }, { nutriScore: "e", nova: null })).toBe(false);
+    expect(estMeilleur({ nutriScore: "d", nova: 3 }, { nutriScore: "e", nova: null })).toBe(true);
+  });
+});

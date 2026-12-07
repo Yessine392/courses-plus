@@ -31,7 +31,8 @@ export function estMeilleur(c: Pick<Candidat, "nutriScore" | "nova">, ref: Pick<
   const vR: GroupeNova | 5 = ref.nova ?? 5;
   if (nC > nR) return false;
   if (ref.nova !== null && c.nova !== null && vC > vR) return false;
-  return nC < nR || (nC === nR && c.nova !== null && vC < vR);
+  // À Nutri-Score égal, il faut deux groupes NOVA connus pour dire qu'un produit est meilleur.
+  return nC < nR || (nC === nR && ref.nova !== null && c.nova !== null && vC < vR);
 }
 
 function cleTri(c: Candidat): number[] {
