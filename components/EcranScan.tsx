@@ -7,8 +7,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { AnimatePresence } from "motion/react";
-import * as m from "motion/react-m";
 import { CameraOff, Flashlight, FlashlightOff, Info, Keyboard, Lock, RefreshCw, VideoOff } from "lucide-react";
 import { chargerProduit } from "@/lib/api";
 import { ajouterHistorique } from "@/lib/db";
@@ -16,6 +16,7 @@ import { chargerCriteres } from "@/lib/preferences";
 import { preparerAudio, signalerDetection } from "@/lib/retour";
 import {
   arreterCamera,
+  cameraPresente,
   demarrerCamera,
   lampeDisponible,
   lancerDetection,
@@ -24,9 +25,22 @@ import {
   reglerLampe,
   type ErreurCamera,
 } from "@/lib/scanner";
-import { CarteResultat, type EtatCarte } from "./CarteResultat";
+import type { EtatCarte } from "./CarteResultat";
 import { classeBoutonPrincipal, classeBoutonSecondaire } from "./EtatMessage";
-import { SaisieManuelle } from "./SaisieManuelle";
+
+// La carte résultat et la saisie manuelle ne sont chargées qu'après le premier
+// affichage (ou au premier scan) : l'écran de scan s'affiche plus vite.
+const chargerCarte = () => import("./CarteResultat").then((mod) => mod.CarteResultat);
+const chargerSaisie = () => import("./SaisieManuelle").then((mod) => mod.SaisieManuelle);
+const CarteResultat = dynamic(chargerCarte, { ssr: false });
+const SaisieManuelle = dynamic(chargerSaisie, { ssr: false });
+
+/** Précharge les panneaux quand le navigateur est inactif. */
+function prechargerPanneaux() {
+  const lancer = () => void Promise.all([chargerCarte(), chargerSaisie()]).catch(() => undefined);
+  if ("requestIdleCallback" in window) requestIdleCallback(lancer, { timeout: 4000 });
+  else setTimeout(lancer, 1500);
+}
 
 const abonnementVide = () => () => {};
 
@@ -35,27 +49,27 @@ type EtatCamera = "demarrage" | "active" | ErreurCamera;
 const MESSAGES_CAMERA: Record<ErreurCamera, { titre: string; texte: string; Icone: typeof CameraOff }> = {
   refusee: {
     titre: "La caméra n'est pas autorisée",
-    texte: "Pour scanner, autorisez l'accès à la caméra dans les réglages du navigateur (icône à côté de l'adresse), puis réessayez. Vous pouvez aussi saisir le code à la main.",
+    texte: "Autorisez la caméra via l'icône à côté de l'adresse. Ou saisissez le code à la main.",
     Icone: CameraOff,
   },
   absente: {
     titre: "Aucune caméra trouvée",
-    texte: "Cet appareil ne semble pas avoir de caméra disponible. Saisissez le code-barres à la main : c'est tout aussi rapide.",
+    texte: "Saisissez le code-barres à la main : c'est tout aussi rapide.",
     Icone: VideoOff,
   },
   occupee: {
     titre: "La caméra est déjà utilisée",
-    texte: "Une autre application utilise la caméra. Fermez-la puis réessayez.",
+    texte: "Une autre application l'utilise. Fermez-la puis réessayez.",
     Icone: VideoOff,
   },
   "non-securise": {
     titre: "Connexion non sécurisée",
-    texte: "Le navigateur n'autorise la caméra que sur une adresse en https. Ouvrez Courses + via son adresse sécurisée.",
+    texte: "La caméra ne fonctionne qu'en https. Ouvrez l'adresse sécurisée.",
     Icone: Lock,
   },
   erreur: {
     titre: "La caméra n'a pas pu démarrer",
-    texte: "Un problème inattendu est survenu. Réessayez, ou saisissez le code à la main.",
+    texte: "Réessayez, ou saisissez le code à la main.",
     Icone: CameraOff,
   },
 };
@@ -96,9 +110,12 @@ export function EcranScan() {
   const demarrer = useCallback(async () => {
     if (!video.current) return;
     setCamera("demarrage");
-    // Le moteur de détection se charge pendant que la caméra s'ouvre.
-    const detecteurPromesse = obtenirDetecteur();
     try {
+      // Pas de caméra du tout : inutile de charger le moteur de détection.
+      if (!(await cameraPresente())) throw new ProblemeCamera("absente");
+      // Le moteur de détection se charge pendant que la caméra s'ouvre.
+      const detecteurPromesse = obtenirDetecteur();
+      detecteurPromesse.catch(() => undefined);
       flux.current = await demarrerCamera(video.current);
       setCamera("active");
       setLampe({ dispo: lampeDisponible(flux.current), allumee: false });
@@ -121,6 +138,7 @@ export function EcranScan() {
     // Démarrage asynchrone de la caméra (le setState a lieu après l'ouverture du flux).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void demarrer();
+    prechargerPanneaux();
     // On coupe la caméra quand l'appli passe en arrière-plan (batterie, vie privée).
     const visibilite = () => {
       if (document.hidden) arreter();
@@ -148,7 +166,7 @@ export function EcranScan() {
   const erreur = camera !== "demarrage" && camera !== "active" ? MESSAGES_CAMERA[camera] : null;
 
   return (
-    <div className="fixed inset-0 z-0 overflow-hidden bg-[#03060c] text-white" onPointerDown={preparerAudio}>
+    <div className="ecran-scan fixed inset-0 z-0 overflow-hidden bg-[#03060c] text-white" onPointerDown={preparerAudio}>
       <h1 className="sr-only">Scanner un produit</h1>
       <video
         ref={video}
@@ -199,19 +217,7 @@ export function EcranScan() {
         <div className={`absolute inset-0 flex flex-col items-center justify-center px-8 pb-24 transition-opacity duration-300 ${resultat || saisie ? "opacity-0" : ""}`} aria-hidden={Boolean(resultat || saisie)}>
           <div className="relative aspect-[1.6] w-full max-w-sm">
             {/* Lueur aurore à la détection */}
-            <AnimatePresence>
-              {lueur > 0 && (
-                <m.div
-                  key={lueur}
-                  aria-hidden
-                  className="absolute -inset-6 rounded-[36px]"
-                  style={{ background: "radial-gradient(closest-side, rgba(79,209,197,.55), rgba(35,160,106,.25), transparent)" }}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: [0, 1, 0], scale: [0.9, 1.05, 1.1] }}
-                  transition={{ duration: 0.9, ease: "easeOut" }}
-                />
-              )}
-            </AnimatePresence>
+            {lueur > 0 && <span key={lueur} aria-hidden className="lueur-detection absolute -inset-6 rounded-[36px]" />}
             {/* Coins du cadre */}
             {["left-0 top-0 border-l-4 border-t-4 rounded-tl-[28px]", "right-0 top-0 border-r-4 border-t-4 rounded-tr-[28px]", "bottom-0 left-0 border-b-4 border-l-4 rounded-bl-[28px]", "bottom-0 right-0 border-b-4 border-r-4 rounded-br-[28px]"].map((c) => (
               <span key={c} aria-hidden className={`absolute size-12 border-white/90 ${c}`} />
@@ -221,8 +227,12 @@ export function EcranScan() {
               <div className="ligne-viseur h-full rounded-full bg-gradient-to-r from-transparent via-[#4fd1c5] to-transparent shadow-[0_0_16px_2px_rgba(79,209,197,.7)]" />
             </div>
           </div>
-          <p className="mt-8 rounded-full bg-black/55 px-4 py-2 text-center text-sm font-medium backdrop-blur-xl" aria-live="polite">
-            {camera === "demarrage" ? "Ouverture de la caméra…" : "Placez le code-barres dans le cadre"}
+          <p className="mt-8 max-w-xs rounded-3xl bg-black/55 px-5 py-3 text-center leading-snug backdrop-blur-xl">
+            <span className="font-semibold" aria-live="polite">
+              {camera === "demarrage" ? "Ouverture de la caméra…" : "Placez le code-barres dans le cadre"}
+            </span>
+            <br />
+            <span className="text-sm text-white/80">Nutri-Score, additifs et allergènes en quelques secondes.</span>
           </p>
         </div>
       )}
@@ -235,7 +245,12 @@ export function EcranScan() {
               <erreur.Icone aria-hidden className="size-8" />
             </div>
             <h2 className="text-lg font-bold">{erreur.titre}</h2>
-            <p className="mt-2 text-doux">{erreur.texte}</p>
+            {/* Une phrase par paragraphe : plus facile à lire d'un coup d'œil. */}
+            {erreur.texte.split(/(?<=\.) /).map((phrase) => (
+              <p key={phrase} className="mt-1.5 text-sm text-doux">
+                {phrase}
+              </p>
+            ))}
             <div className="mt-6 flex w-full flex-col gap-2">
               <button type="button" className={classeBoutonPrincipal} onClick={() => setSaisie(true)}>
                 <Keyboard aria-hidden className="size-5" /> Saisir le code

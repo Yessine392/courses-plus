@@ -25,6 +25,20 @@ export class ProblemeCamera extends Error {
   }
 }
 
+/**
+ * Vrai s'il existe au moins une caméra (ou si on ne peut pas le savoir).
+ * Évite de télécharger le moteur de détection sur un ordinateur sans caméra.
+ */
+export async function cameraPresente(): Promise<boolean> {
+  try {
+    const appareils = await navigator.mediaDevices?.enumerateDevices?.();
+    if (!appareils) return true;
+    return appareils.some((a) => a.kind === "videoinput");
+  } catch {
+    return true;
+  }
+}
+
 /** Ouvre la caméra arrière et l'affiche dans l'élément vidéo. */
 export async function demarrerCamera(video: HTMLVideoElement): Promise<MediaStream> {
   if (!window.isSecureContext) throw new ProblemeCamera("non-securise");
