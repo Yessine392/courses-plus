@@ -21,6 +21,7 @@ import type {
   Produit,
   StatutAnalyse,
 } from "./types";
+import { Limiteur, obtenirCreneau, TropDAppels } from "./limiteur";
 
 /** Adresse de l'API (modifiable pour les tests locaux, ex. un faux serveur). */
 export const OFF_BASE = process.env.OFF_BASE_URL ?? "https://world.openfoodfacts.org";
@@ -293,6 +294,8 @@ export class ErreurOff extends Error {
   constructor(
     message: string,
     public temporaire: boolean,
+    /** Secondes conseillées avant un nouvel essai (limite d'appels atteinte). */
+    public reessayerDansS?: number,
   ) {
     super(message);
   }
@@ -311,10 +314,27 @@ async function attendreCreneau() {
   if (attente > 0) await new Promise((r) => setTimeout(r, attente));
 }
 
-async function appelerOff(url: string, delaiMs = 8000): Promise<Response> {
-  await attendreCreneau();
+/** Un limiteur par type d'appel, avec une marge sous les limites d'OFF (15 et 10 par minute). */
+const LIMITES = {
+  produit: new Limiteur(13),
+  recherche: new Limiteur(8),
+  taxonomie: new Limiteur(20),
+};
+type TypeAppel = keyof typeof LIMITES;
+
+async function appelerOff(url: string, type: TypeAppel, delaiMs = 8000): Promise<Response> {
+  const limiteur = LIMITES[type];
   try {
-    return await fetch(url, {
+    // On accepte de patienter un peu (quelqu'un attend la réponse), pas indéfiniment.
+    await obtenirCreneau(limiteur, type === "recherche" ? 2000 : 3000);
+  } catch (e) {
+    if (e instanceof TropDAppels) throw new ErreurOff(e.message, true, e.reessayerDansS);
+    throw e;
+  }
+  await attendreCreneau();
+  let rep: Response;
+  try {
+    rep = await fetch(url, {
       headers: { "User-Agent": userAgent(), Accept: "application/json" },
       signal: AbortSignal.timeout(delaiMs),
       // Pas d'option `cache` ici : le cache est géré par « use cache » dans les routes et par le CDN.
@@ -323,12 +343,18 @@ async function appelerOff(url: string, delaiMs = 8000): Promise<Response> {
     console.error("[off] appel impossible :", (e as Error)?.message);
     throw new ErreurOff("Open Food Facts ne répond pas pour le moment.", true);
   }
+  if (rep.status === 429 || rep.status === 503) {
+    // OFF demande de ralentir : on arrête d'appeler pendant une minute.
+    limiteur.suspendre(60_000);
+    throw new ErreurOff("Open Food Facts est très sollicité, réessayez dans un instant.", true, 60);
+  }
+  return rep;
 }
 
 /** Lit un produit. Renvoie `null` si le produit n'existe pas dans la base. */
 export async function lireProduitOff(code: string): Promise<Produit | null> {
   const url = `${OFF_BASE}/api/v3/product/${encodeURIComponent(code)}?fields=${CHAMPS_PRODUIT}&lc=fr&cc=fr`;
-  const rep = await appelerOff(url);
+  const rep = await appelerOff(url, "produit");
   if (rep.status === 404) return null;
   if (rep.status === 429 || rep.status >= 500) {
     throw new ErreurOff("Open Food Facts est très sollicité, réessayez dans un instant.", true);
@@ -349,7 +375,7 @@ export async function chercherCategorieOff(categorie: string, taille = 100): Pro
     page_size: String(taille),
     sort_by: "popularity_key",
   });
-  const rep = await appelerOff(`${OFF_BASE}/api/v2/search?${params}`, 10000);
+  const rep = await appelerOff(`${OFF_BASE}/api/v2/search?${params}`, "recherche", 10000);
   if (!rep.ok) throw new ErreurOff("La recherche Open Food Facts est indisponible.", true);
   const json = (await rep.json().catch(() => null)) as { products?: Brut[] } | null;
   return (json?.products ?? []).map(normaliserCandidat).filter((c): c is Candidat => c !== null);
@@ -364,7 +390,7 @@ export async function lireAdditifsOff(tags: string[]): Promise<FicheAdditif[]> {
       "name,additives_classes,efsa_evaluation,efsa_evaluation_date,efsa_evaluation_url,efsa_evaluation_overexposure_risk,efsa_evaluation_exposure_95th_greater_than_adi",
     lc: "fr,en",
   });
-  const rep = await appelerOff(`${OFF_BASE}/api/v2/taxonomy?${params}`);
+  const rep = await appelerOff(`${OFF_BASE}/api/v2/taxonomy?${params}`, "taxonomie");
   if (!rep.ok) throw new ErreurOff("Les fiches additifs sont indisponibles.", true);
   const json = ((await rep.json().catch(() => null)) ?? {}) as Record<string, Brut>;
   return tags.map((t) => normaliserAdditif(t, json[t]));

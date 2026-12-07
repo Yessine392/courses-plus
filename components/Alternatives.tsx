@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronRight, Sparkles } from "lucide-react";
 import * as m from "motion/react-m";
 import { choisirAlternatives, meriteAlternatives } from "@/lib/alternatives";
-import { chargerAlternatives } from "@/lib/api";
+import { chargerAlternatives, IndisponibleTemporairement } from "@/lib/api";
 import { useCriteres } from "@/lib/hooks";
 import { aDesCriteres } from "@/lib/preferences";
 import type { Candidat, Produit } from "@/lib/types";
@@ -17,16 +17,37 @@ export function Alternatives({ produit }: { produit: Produit }) {
   const criteres = useCriteres();
   const [candidats, setCandidats] = useState<Candidat[] | null>(null);
   const [erreur, setErreur] = useState(false);
+  const [patience, setPatience] = useState<number | null>(null); // secondes avant un nouvel essai
   const utile = meriteAlternatives(produit) && produit.categories.some((c) => c.startsWith("en:"));
 
   useEffect(() => {
     if (!utile) return;
     let annule = false;
-    chargerAlternatives(produit)
-      .then((c) => !annule && setCandidats(c))
-      .catch(() => !annule && setErreur(true));
+    let minuteur: ReturnType<typeof setTimeout> | undefined;
+    const essayer = (essai: number) => {
+      chargerAlternatives(produit)
+        .then((c) => {
+          if (annule) return;
+          setPatience(null);
+          setCandidats(c);
+        })
+        .catch((e: unknown) => {
+          if (annule) return;
+          // Limite d'Open Food Facts atteinte : un seul nouvel essai automatique, si l'attente est courte.
+          const attente = e instanceof IndisponibleTemporairement ? e.reessayerDansS : null;
+          if (essai === 0 && attente !== null && attente <= 60) {
+            setPatience(attente);
+            minuteur = setTimeout(() => essayer(1), attente * 1000);
+          } else {
+            setPatience(null);
+            setErreur(true);
+          }
+        });
+    };
+    essayer(0);
     return () => {
       annule = true;
+      clearTimeout(minuteur);
     };
   }, [produit, utile]);
 
@@ -41,6 +62,11 @@ export function Alternatives({ produit }: { produit: Produit }) {
             <li key={i} className="h-16 animate-pulse rounded-2xl bg-bordure" />
           ))}
         </ul>
+      )}
+      {patience !== null && !erreur && (
+        <p className="mb-2 text-sm text-doux" role="status">
+          La recherche est très demandée en ce moment. Nouvel essai automatique dans {patience} secondes.
+        </p>
       )}
       {erreur && <p className="text-sm text-doux">La recherche d&apos;alternatives est indisponible pour le moment. Réessayez plus tard.</p>}
       {candidats && choix.length === 0 && (

@@ -38,6 +38,13 @@ export async function chargerProduit(code: string): Promise<EtatChargement> {
     : { etat: "indisponible", code, message: "Impossible de joindre le serveur." };
 }
 
+/** Le serveur est momentanément limité ; `reessayerDansS` dit quand réessayer, s'il le sait. */
+export class IndisponibleTemporairement extends Error {
+  constructor(public readonly reessayerDansS: number | null) {
+    super("indisponible");
+  }
+}
+
 export async function chargerAlternatives(p: Produit): Promise<Candidat[]> {
   const params = new URLSearchParams({
     code: p.code,
@@ -46,7 +53,10 @@ export async function chargerAlternatives(p: Produit): Promise<Candidat[]> {
     nova: p.nova ? String(p.nova) : "",
   });
   const rep = await fetch(`/api/alternatives?${params}`);
-  if (!rep.ok) throw new Error("alternatives indisponibles");
+  if (!rep.ok) {
+    const corps = (await rep.json().catch(() => null)) as { reessayerDansS?: number | null } | null;
+    throw new IndisponibleTemporairement(corps?.reessayerDansS ?? null);
+  }
   return ((await rep.json()) as { candidats: Candidat[] }).candidats;
 }
 
