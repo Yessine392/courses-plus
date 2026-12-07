@@ -1,0 +1,25 @@
+/**
+ * Tests de bout en bout : l'appli construite (`next build`) tourne avec un faux
+ * Open Food Facts (scripts/faux-off.mjs), sans réseau extérieur.
+ * Lancer : npm run build && npm run e2e
+ */
+import { defineConfig, devices } from "@playwright/test";
+
+const FAUX = "http://localhost:4100";
+
+export default defineConfig({
+  testDir: "e2e",
+  fullyParallel: true,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? "github" : "list",
+  use: { baseURL: "http://localhost:3100", trace: "off", ...devices["Pixel 7"] },
+  webServer: [
+    { command: "node scripts/faux-off.mjs", url: `${FAUX}/api/v2/search`, reuseExistingServer: !process.env.CI },
+    {
+      command: "npx next start -p 3100",
+      url: "http://localhost:3100/a-propos",
+      reuseExistingServer: !process.env.CI,
+      env: { OFF_BASE_URL: FAUX, OBF_BASE_URL: `${FAUX}/obf`, PRIX_BASE_URL: `${FAUX}/prix` },
+    },
+  ],
+});

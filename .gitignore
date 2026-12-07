@@ -43,3 +43,7 @@ next-env.d.ts
 
 # service worker généré au build (modèle : scripts/sw.modele.js)
 /public/sw.js
+
+# Playwright
+/test-results/
+/playwright-report/
