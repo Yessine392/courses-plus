@@ -176,5 +176,7 @@ function premiereMinuscule(s: string) {
 
 /** Un candidat (alternative) est-il acceptable vis-à-vis des critères ? */
 export function candidatAcceptable(c: Candidat, criteres: Criteres): boolean {
-  return analyserProduit({ ...c, nova: c.nova }, criteres).statut !== "attention";
+  const v = analyserProduit({ ...c, ingredients: c.ingredientsConnus ? "connus" : null }, criteres);
+  // On ne recommande que des produits dont on a pu vérifier les critères.
+  return v.statut === "compatible" || v.statut === "sans-criteres";
 }

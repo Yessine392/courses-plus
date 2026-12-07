@@ -10,10 +10,12 @@ import { formatCodeAccepte } from "@/lib/codebarre";
 import { chercherCategorieOff, lireNova, lireNutriScore } from "@/lib/off";
 import type { Candidat } from "@/lib/types";
 
-async function categorieEnCache(categorie: string): Promise<Candidat[]> {
+const NOTES = ["a", "b", "c", "d", "e"];
+
+async function categorieEnCache(categorie: string, notesAdmises: string[]): Promise<Candidat[]> {
   "use cache";
   cacheLife({ stale: 3600, revalidate: 86400, expire: 7 * 86400 });
-  return chercherCategorieOff(categorie, 100);
+  return chercherCategorieOff(categorie, notesAdmises, 100);
 }
 
 export async function GET(req: Request) {
@@ -32,7 +34,9 @@ export async function GET(req: Request) {
     let meilleurs: Candidat[] = [];
     // Catégorie la plus précise d'abord ; la parente seulement s'il manque des candidats.
     for (const cat of categoriesARechercher(categories)) {
-      const trouves = filtrerMeilleurs(ref, await categorieEnCache(cat));
+      // Nutri-Scores au moins aussi bons que celui du produit (à égalité, NOVA doit être meilleur).
+      const notesAdmises = ref.nutriScore ? NOTES.slice(0, NOTES.indexOf(ref.nutriScore) + 1) : NOTES;
+      const trouves = filtrerMeilleurs(ref, await categorieEnCache(cat, notesAdmises));
       meilleurs = [...meilleurs, ...trouves.filter((t) => !meilleurs.some((m) => m.code === t.code))];
       if (meilleurs.length >= 6) break;
     }

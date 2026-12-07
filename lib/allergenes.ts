@@ -1,7 +1,8 @@
 /**
  * Les 14 allergènes à déclaration obligatoire (règlement UE n° 1169/2011),
  * avec leurs identifiants Open Food Facts (`allergens_tags`) et des mots-clés
- * français servant à les surligner dans la liste d'ingrédients.
+ * français (et anglais, quand la fiche n'a que des ingrédients en anglais) servant
+ * à les surligner dans la liste d'ingrédients.
  */
 
 export interface Allergene {
@@ -13,20 +14,20 @@ export interface Allergene {
 }
 
 export const ALLERGENES: Allergene[] = [
-  { tag: "en:gluten", de: "de gluten", nom: "Gluten", article: "du gluten", motsCles: ["gluten", "blé", "ble", "froment", "seigle", "orge", "avoine", "épeautre", "epeautre", "kamut", "malt"] },
-  { tag: "en:milk", de: "de lait", nom: "Lait", article: "du lait", motsCles: ["lait", "lactose", "lactosérum", "lactoserum", "beurre", "crème", "creme", "fromage", "caséin", "casein", "babeurre", "yaourt", "petit-lait"] },
-  { tag: "en:eggs", de: "d'œufs", nom: "Œufs", article: "des œufs", motsCles: ["œuf", "oeuf", "ovalbumine", "lysozyme"] },
-  { tag: "en:nuts", de: "de fruits à coque", nom: "Fruits à coque", article: "des fruits à coque", motsCles: ["noisette", "amande", "noix", "pistache", "cajou", "pécan", "pecan", "macadamia", "fruits à coque"] },
-  { tag: "en:peanuts", de: "d'arachide", nom: "Arachides", article: "de l'arachide", motsCles: ["arachide", "cacahuète", "cacahuete"] },
-  { tag: "en:soybeans", de: "de soja", nom: "Soja", article: "du soja", motsCles: ["soja", "soya"] },
-  { tag: "en:fish", de: "de poisson", nom: "Poisson", article: "du poisson", motsCles: ["poisson", "anchois", "thon", "saumon", "cabillaud", "colin", "merlu", "sardine", "maquereau"] },
-  { tag: "en:crustaceans", de: "de crustacés", nom: "Crustacés", article: "des crustacés", motsCles: ["crustacé", "crustace", "crevette", "crabe", "homard", "langoustine", "écrevisse", "ecrevisse"] },
+  { tag: "en:gluten", de: "de gluten", nom: "Gluten", article: "du gluten", motsCles: ["gluten", "blé", "ble", "froment", "seigle", "orge", "avoine", "épeautre", "epeautre", "kamut", "malt", "wheat", "barley", "rye", "oat", "spelt"] },
+  { tag: "en:milk", de: "de lait", nom: "Lait", article: "du lait", motsCles: ["lait", "lactose", "lactosérum", "lactoserum", "beurre", "crème", "creme", "fromage", "caséin", "casein", "babeurre", "yaourt", "petit-lait", "milk", "lactose", "butter", "cream", "cheese", "whey", "casein"] },
+  { tag: "en:eggs", de: "d'œufs", nom: "Œufs", article: "des œufs", motsCles: ["œuf", "oeuf", "ovalbumine", "lysozyme", "egg"] },
+  { tag: "en:nuts", de: "de fruits à coque", nom: "Fruits à coque", article: "des fruits à coque", motsCles: ["noisette", "amande", "noix", "pistache", "cajou", "pécan", "pecan", "macadamia", "fruits à coque", "hazelnut", "almond", "walnut", "cashew", "pistachio", "nuts"] },
+  { tag: "en:peanuts", de: "d'arachide", nom: "Arachides", article: "de l'arachide", motsCles: ["arachide", "cacahuète", "cacahuete", "peanut"] },
+  { tag: "en:soybeans", de: "de soja", nom: "Soja", article: "du soja", motsCles: ["soja", "soya", "soy", "soya"] },
+  { tag: "en:fish", de: "de poisson", nom: "Poisson", article: "du poisson", motsCles: ["poisson", "anchois", "thon", "saumon", "cabillaud", "colin", "merlu", "sardine", "maquereau", "fish"] },
+  { tag: "en:crustaceans", de: "de crustacés", nom: "Crustacés", article: "des crustacés", motsCles: ["crustacé", "crustace", "crevette", "crabe", "homard", "langoustine", "écrevisse", "ecrevisse", "shrimp", "prawn", "crab", "lobster"] },
   { tag: "en:molluscs", de: "de mollusques", nom: "Mollusques", article: "des mollusques", motsCles: ["mollusque", "moule", "huître", "huitre", "calmar", "seiche", "poulpe", "escargot", "coquille saint-jacques"] },
-  { tag: "en:celery", de: "de céleri", nom: "Céleri", article: "du céleri", motsCles: ["céleri", "celeri"] },
-  { tag: "en:mustard", de: "de moutarde", nom: "Moutarde", article: "de la moutarde", motsCles: ["moutarde"] },
-  { tag: "en:sesame-seeds", de: "de sésame", nom: "Sésame", article: "du sésame", motsCles: ["sésame", "sesame"] },
+  { tag: "en:celery", de: "de céleri", nom: "Céleri", article: "du céleri", motsCles: ["céleri", "celeri", "celery"] },
+  { tag: "en:mustard", de: "de moutarde", nom: "Moutarde", article: "de la moutarde", motsCles: ["moutarde", "mustard"] },
+  { tag: "en:sesame-seeds", de: "de sésame", nom: "Sésame", article: "du sésame", motsCles: ["sésame", "sesame", "sesame"] },
   { tag: "en:lupin", de: "de lupin", nom: "Lupin", article: "du lupin", motsCles: ["lupin"] },
-  { tag: "en:sulphur-dioxide-and-sulphites", de: "de sulfites", nom: "Sulfites", article: "des sulfites", motsCles: ["sulfite", "anhydride sulfureux", "disulfite", "métabisulfite", "metabisulfite"] },
+  { tag: "en:sulphur-dioxide-and-sulphites", de: "de sulfites", nom: "Sulfites", article: "des sulfites", motsCles: ["sulfite", "anhydride sulfureux", "disulfite", "métabisulfite", "metabisulfite", "sulphite", "sulfite"] },
 ];
 
 const PAR_TAG = new Map(ALLERGENES.map((a) => [a.tag, a]));

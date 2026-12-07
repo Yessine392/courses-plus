@@ -1,5 +1,6 @@
 // Faux serveur Open Food Facts pour tester l'appli sans réseau :
-//   node scripts/faux-off.mjs   puis   OFF_BASE_URL=http://localhost:4100 npm run dev
+//   node scripts/faux-off.mjs   puis
+//   OFF_BASE_URL=http://localhost:4100 OFF_SEARCH_URL=http://localhost:4100 npm run dev
 // Codes connus : 3017624010701 (pâte à tartiner) ; tout autre code → produit inconnu.
 import http from "node:http";
 
@@ -43,7 +44,8 @@ http
       res.statusCode = 404;
       return res.end(JSON.stringify({ code, status: "failure", result: { id: "product_not_found" }, errors: [] }));
     }
-    if (url.pathname === "/api/v2/search") return res.end(JSON.stringify({ count: candidats.length, products: candidats }));
+    // Search-a-licious (recherche) : réponse au format { hits: [...] }
+    if (url.pathname === "/search") return res.end(JSON.stringify({ count: candidats.length, hits: candidats.map((c) => ({ ingredients_n: 3, ...c })) }));
     if (url.pathname === "/api/v2/taxonomy")
       return res.end(
         JSON.stringify({

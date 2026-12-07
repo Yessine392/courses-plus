@@ -35,7 +35,7 @@ Un faux serveur Open Food Facts est fourni (produit connu : `3017624010701`, tou
 
 ```bash
 node scripts/faux-off.mjs
-OFF_BASE_URL=http://localhost:4100 npm run dev
+OFF_BASE_URL=http://localhost:4100 OFF_SEARCH_URL=http://localhost:4100 npm run dev
 ```
 
 ### Tests et vérifications
@@ -76,7 +76,7 @@ docs/                 conception, texte Code Commun, pistes v2, recette sur tél
 
 ## Choix techniques
 
-- **Open Food Facts** : lecture produit en API v3 (`/api/v3/product/{code}`), recherche en API v2 (`/api/v2/search`, la v3 n'en a pas), additifs via `/api/v2/taxonomy`. Détails et champs dans [`docs/conception.md`](docs/conception.md).
+- **Open Food Facts** : lecture produit en API v3 (`/api/v3/product/{code}`), recherche via Search-a-licious (`search.openfoodfacts.org`), car `/api/v2/search` est désormais réservé aux comptes connectés, additifs via `/api/v2/taxonomy`. Détails et champs dans [`docs/conception.md`](docs/conception.md).
 - **Respect des limites d'appels** (15 lectures et 10 recherches par minute et par IP) : toutes les requêtes passent par nos routes serveur, avec un cache Next.js (`"use cache"`) et un cache CDN Vercel (`s-maxage`) de 24 h pour une fiche, 7 jours pour les additifs. Un espacement minimal sépare deux appels sortants, et il n'y a pas de recherche « à la frappe ».
 - **Scan** : API native `BarcodeDetector` (Android) ; sur iPhone et Firefox, le ponyfill `barcode-detector` (ZXing-C++ en WebAssembly), chargé seulement si nécessaire et servi depuis notre propre domaine.
 - **Vie privée** : pas de cookie, pas de compte, pas d'outil d'analyse, aucun journal applicatif. Les critères ne quittent jamais le téléphone (les alternatives sont triées localement). L'hébergeur peut conserver des journaux techniques temporaires, comme pour tout site web.

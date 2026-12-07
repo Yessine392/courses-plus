@@ -76,6 +76,7 @@ export interface Candidat {
   traces: string[];
   additifs: string[];
   analyse: Produit["analyse"];
+  ingredientsConnus: boolean;
 }
 
 export interface FicheAdditif {

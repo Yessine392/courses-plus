@@ -41,6 +41,7 @@ export function candidat(code: string, partiel: Partial<Candidat> = {}): Candida
     traces: [],
     additifs: [],
     analyse: { vegan: "inconnu", vegetarien: "inconnu", huileDePalme: "inconnu" },
+    ingredientsConnus: true,
     ...partiel,
   };
 }

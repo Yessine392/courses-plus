@@ -32,3 +32,13 @@ describe("détection des allergènes dans les ingrédients", () => {
     expect(nomAllergene("en:kiwi-fruit")).toBe("Kiwi fruit");
   });
 });
+
+describe("ingrédients en anglais", () => {
+  it("surligne aussi les allergènes écrits en anglais", () => {
+    expect(surlignes("sugar, palm oil, hazelnuts, skimmed milk powder, lecithins (soya)", ["en:nuts", "en:milk", "en:soybeans"])).toEqual([
+      "hazelnuts",
+      "milk",
+      "soya",
+    ]);
+  });
+});

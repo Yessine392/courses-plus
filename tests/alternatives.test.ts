@@ -54,3 +54,30 @@ describe("choix des alternatives", () => {
     expect(categoriesARechercher(nutella().categories)).toEqual(["en:cocoa-and-hazelnuts-spreads", "en:chocolate-spreads"]);
   });
 });
+
+describe("candidats Search-a-licious", () => {
+  it("lit le format Search-a-licious (marques en tableau, allergens/traces)", async () => {
+    const { normaliserCandidat } = await import("@/lib/off");
+    const c = normaliserCandidat({
+      code: "3770008009653",
+      brands: ["xx:Funkie"],
+      product_name_fr: "La pâte à tartiner cacao noisette",
+      nutriscore_grade: "d",
+      nova_group: 3,
+      environmental_score_grade: "c",
+      allergens: ["en:nuts"],
+      traces: ["en:milk"],
+      ingredients_n: 6,
+      ingredients_analysis_tags: ["en:palm-oil-free", "en:vegan", "en:vegetarian"],
+    });
+    expect(c).toMatchObject({ marque: "Funkie", nutriScore: "d", nova: 3, greenScore: "c", allergenes: ["en:nuts"], traces: ["en:milk"], ingredientsConnus: true });
+  });
+
+  it("ne recommande pas un produit sans ingrédients à une personne allergique", () => {
+    const res = choisirAlternatives(ref, [candidat("30", { nutriScore: "a", ingredientsConnus: false }), candidat("31", { nutriScore: "b" })], {
+      ...CRITERES_PAR_DEFAUT,
+      allergies: ["en:milk"],
+    });
+    expect(res.map((c) => c.code)).toEqual(["31"]);
+  });
+});
