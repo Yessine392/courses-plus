@@ -10,6 +10,7 @@ import * as m from "motion/react-m";
 import { Check, ListChecks, Plus, ScanLine, Trash2, X } from "lucide-react";
 import { ajouterArticle, lireListe, majArticle, retirerArticle, retirerCoches, type ArticleListe } from "@/lib/db";
 import { useDonneesLocales } from "@/lib/hooks";
+import { BilanListe } from "./BilanListe";
 import { EnTetePage } from "./EnTetePage";
 import { classeBoutonSecondaire, EtatMessage } from "./EtatMessage";
 import { ImageProduit } from "./ImageProduit";
@@ -87,6 +88,10 @@ export function ListeCourses() {
           <Trash2 aria-hidden className="size-5" /> Retirer les articles cochés
         </button>
       )}
+
+      <div className="mt-6">
+        <BilanListe />
+      </div>
     </div>
   );
 }

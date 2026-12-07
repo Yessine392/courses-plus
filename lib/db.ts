@@ -3,6 +3,7 @@
  * Ces données ne quittent jamais le téléphone et restent lisibles hors ligne.
  */
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import type { ProduitBilan } from "./bilan";
 import type { Produit } from "./types";
 
 export interface EntreeHistorique {
@@ -177,4 +178,25 @@ export function basculerComparaison(code: string): string[] {
 export function viderComparaison() {
   localStorage.setItem(CLE_COMPARAISON, "[]");
   signaler();
+}
+
+/**
+ * Produits scannés de la liste (non cochés), avec leurs notes tirées de
+ * l'historique du téléphone. Sert au bilan de la liste.
+ */
+export async function lireProduitsDeLaListe(): Promise<ProduitBilan[]> {
+  const db = await base();
+  const articles = (await db.getAllFromIndex("liste", "ajouteLe")).filter((a) => a.code && !a.coche);
+  return Promise.all(
+    articles.map(async (a) => {
+      const p = (await db.get("historique", a.code!))?.produit;
+      return {
+        code: a.code!,
+        nom: p?.nom ?? a.libelle,
+        nutriScore: p?.nutriScore ?? a.nutriScore ?? null,
+        nova: p?.nova ?? null,
+        famille: p?.famille,
+      };
+    }),
+  );
 }
