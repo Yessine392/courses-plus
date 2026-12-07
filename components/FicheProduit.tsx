@@ -5,10 +5,11 @@
  */
 import Link from "next/link";
 import * as m from "motion/react-m";
-import { AlertTriangle, ExternalLink, FlaskConical, Leaf, MapPin, PencilLine, Wheat, BarChart3, GitCompareArrows } from "lucide-react";
+import { Sparkle, AlertTriangle, ExternalLink, FlaskConical, Leaf, MapPin, PencilLine, Wheat, BarChart3, GitCompareArrows } from "lucide-react";
 import { lienOff } from "@/lib/off";
 import { labelsLisibles } from "@/lib/labels";
 import { resumerProduit } from "@/lib/resume";
+import { resumerCosmetique } from "@/lib/cosmetiques";
 import { lireComparaison } from "@/lib/db";
 import { useDonneesLocales } from "@/lib/hooks";
 import { useEntreeAnimee } from "@/lib/entree";
@@ -19,6 +20,7 @@ import { Alternatives } from "./Alternatives";
 import { BarresNutrition } from "./BarresNutrition";
 import { ImageProduit } from "./ImageProduit";
 import { Ingredients } from "./Ingredients";
+import { ParfumsAllergisants } from "./ParfumsAllergisants";
 import { TroisNotes } from "./Notes";
 import { Section } from "./Section";
 import { Verdict } from "./Verdict";
@@ -37,7 +39,10 @@ export function FicheProduit({ produit, depuisCache }: { produit: Produit; depui
   const animer = useEntreeAnimee();
   const { donnees: comparaison } = useDonneesLocales(lireComp, [] as string[]);
   const labels = labelsLisibles(produit.labels);
-  const incomplet = !produit.ingredients || !produit.nutriScore || Object.keys(produit.nutriments).every((k) => produit.nutriments[k as keyof typeof produit.nutriments] === undefined);
+  const beaute = produit.famille === "beaute";
+  const base = beaute ? "Open Beauty Facts" : "Open Food Facts";
+  const sansNutrition = Object.keys(produit.nutriments).every((k) => produit.nutriments[k as keyof typeof produit.nutriments] === undefined);
+  const incomplet = !produit.ingredients || (!beaute && (!produit.nutriScore || sansNutrition));
   const blocs = [
     // 0 : en-tête
     <header key="entete" className="rounded-[28px] border border-bordure bg-surface-pleine p-4 shadow-douce sm:p-5">
@@ -53,10 +58,16 @@ export function FicheProduit({ produit, depuisCache }: { produit: Produit; depui
           <p className="mt-1 text-xs text-doux">Code-barres {produit.code}</p>
         </div>
       </div>
-      <div className="mt-4">
-        <TroisNotes nutri={produit.nutriScore} nova={produit.nova} green={produit.greenScore} />
-      </div>
-      <p className="mt-4 text-[1.05rem] font-medium leading-snug">{resumerProduit(produit)}</p>
+      {beaute ? (
+        <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-accent-doux px-3 py-1 text-sm font-semibold text-accent">
+          <Sparkle aria-hidden className="size-4" /> Cosmétique · Open Beauty Facts
+        </p>
+      ) : (
+        <div className="mt-4">
+          <TroisNotes nutri={produit.nutriScore} nova={produit.nova} green={produit.greenScore} />
+        </div>
+      )}
+      <p className="mt-4 text-[1.05rem] font-medium leading-snug">{beaute ? resumerCosmetique(produit.ingredients) : resumerProduit(produit)}</p>
       <div className="mt-4">
         <ActionsProduit produit={produit} />
       </div>
@@ -72,21 +83,26 @@ export function FicheProduit({ produit, depuisCache }: { produit: Produit; depui
         <AlertTriangle aria-hidden className="size-5 shrink-0 text-accent" />
         <p>
           Certaines informations manquent sur cette fiche. Vous pouvez la compléter sur{" "}
-          <a className="font-semibold underline underline-offset-2" href={lienOff(produit.code)} target="_blank" rel="noreferrer">
-            Open Food Facts
+          <a className="font-semibold underline underline-offset-2" href={lienOff(produit.code, produit.famille)} target="_blank" rel="noreferrer">
+            {base}
           </a>
           , en quelques photos.
         </p>
       </div>
     ) : null,
-    <Alternatives key="alternatives" produit={produit} />,
+    beaute ? null : <Alternatives key="alternatives" produit={produit} />,
     <Section key="ingredients" titre="Ingrédients" id="titre-ingredients" icone={<Wheat aria-hidden className="size-5 text-accent" />}>
       <Ingredients produit={produit} />
     </Section>,
-    <Section key="additifs" titre={`Additifs${produit.ingredients ? ` (${produit.additifs.length})` : ""}`} id="titre-additifs" icone={<FlaskConical aria-hidden className="size-5 text-accent" />}>
+    beaute ? (
+      <Section key="parfums" titre="Parfums allergisants" id="titre-parfums" icone={<Sparkle aria-hidden className="size-5 text-accent" />}>
+        <ParfumsAllergisants ingredients={produit.ingredients} />
+      </Section>
+    ) : null,
+    beaute ? null : <Section key="additifs" titre={`Additifs${produit.ingredients ? ` (${produit.additifs.length})` : ""}`} id="titre-additifs" icone={<FlaskConical aria-hidden className="size-5 text-accent" />}>
       {produit.ingredients ? <Additifs tags={produit.additifs} /> : <p className="text-doux">Impossible de détecter les additifs sans la liste des ingrédients.</p>}
     </Section>,
-    <Section key="nutrition" titre="Nutrition" id="titre-nutrition" icone={<BarChart3 aria-hidden className="size-5 text-accent" />}>
+    beaute ? null : <Section key="nutrition" titre="Nutrition" id="titre-nutrition" icone={<BarChart3 aria-hidden className="size-5 text-accent" />}>
       <BarresNutrition produit={produit} />
     </Section>,
     <Section key="labels" titre="Labels et origine" id="titre-labels" icone={<Leaf aria-hidden className="size-5 text-accent" />}>
@@ -118,17 +134,17 @@ export function FicheProduit({ produit, depuisCache }: { produit: Produit; depui
     </Section>,
     <footer key="source" className="space-y-2 rounded-[24px] border border-bordure p-4 text-sm text-doux">
       <p>
-        <span className="font-semibold text-texte">Source : Open Food Facts</span>, base libre et collaborative (licence ODbL, photos
+        <span className="font-semibold text-texte">Source : {base}</span>, base libre et collaborative (licence ODbL, photos
         CC-BY-SA). {produit.majOff && <>Fiche mise à jour le {dateFr(produit.majOff)}. </>}
         Lue par Courses + le {dateFr(produit.luLe)}
         {depuisCache ? " (copie enregistrée sur ce téléphone)" : ""}.
       </p>
       <p>Courses + informe, il ne remplace pas un avis médical. En cas d&apos;allergie, l&apos;étiquette du produit fait foi.</p>
       <p className="flex flex-wrap gap-3 pt-1">
-        <a className="inline-flex items-center gap-1 font-semibold text-accent underline underline-offset-2" href={lienOff(produit.code)} target="_blank" rel="noreferrer">
-          Voir sur Open Food Facts <ExternalLink aria-hidden className="size-3.5" />
+        <a className="inline-flex items-center gap-1 font-semibold text-accent underline underline-offset-2" href={lienOff(produit.code, produit.famille)} target="_blank" rel="noreferrer">
+          Voir sur {base} <ExternalLink aria-hidden className="size-3.5" />
         </a>
-        <a className="inline-flex items-center gap-1 font-semibold text-accent underline underline-offset-2" href={lienOff(produit.code)} target="_blank" rel="noreferrer">
+        <a className="inline-flex items-center gap-1 font-semibold text-accent underline underline-offset-2" href={lienOff(produit.code, produit.famille)} target="_blank" rel="noreferrer">
           Corriger ou compléter <PencilLine aria-hidden className="size-3.5" />
         </a>
       </p>

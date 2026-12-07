@@ -9,6 +9,7 @@ import { useDragControls, type PanInfo } from "motion/react";
 import { ArrowRight, CloudOff, PackageSearch, RefreshCw, ScanLine, ServerCrash, X } from "lucide-react";
 import { lienAjoutOff } from "@/lib/off";
 import { resumerProduit } from "@/lib/resume";
+import { resumerCosmetique } from "@/lib/cosmetiques";
 import type { EtatChargement } from "@/lib/api";
 import { ActionsProduit } from "./ActionsProduit";
 import { classeBoutonPrincipal, classeBoutonSecondaire, EtatMessage } from "./EtatMessage";
@@ -86,7 +87,7 @@ function Contenu({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer:
 
     case "trouve": {
       const p = resultat.produit;
-      const resume = resumerProduit(p);
+      const resume = p.famille === "beaute" ? resumerCosmetique(p.ingredients) : resumerProduit(p);
       return (
         <div className="space-y-3">
           <div className="flex gap-3 pr-10">
@@ -100,12 +101,24 @@ function Contenu({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer:
               <p className="truncate text-sm text-doux">{[p.marque, p.quantite].filter(Boolean).join(" · ") || `Code ${p.code}`}</p>
             </div>
           </div>
-          <TroisNotes nutri={p.nutriScore} nova={p.nova} green={p.greenScore} compact />
+          {p.famille === "beaute" ? (
+            <p className="inline-flex rounded-full bg-accent-doux px-3 py-1 text-sm font-semibold text-accent">Cosmétique · Open Beauty Facts</p>
+          ) : (
+            <TroisNotes nutri={p.nutriScore} nova={p.nova} green={p.greenScore} compact />
+          )}
           <p className="text-[1.02rem] font-medium leading-snug">{resume}</p>
           {/* Annonce vocale complète pour les lecteurs d'écran */}
           <p className="sr-only" aria-live="polite">
-            {p.nom ?? "Produit"}. Nutri-Score {p.nutriScore?.toUpperCase() ?? "inconnu"}. NOVA {p.nova ?? "inconnu"}. Green-Score{" "}
-            {p.greenScore === "a-plus" ? "A plus" : (p.greenScore?.toUpperCase() ?? "inconnu")}. {resume}
+            {p.famille === "beaute" ? (
+              <>
+                {p.nom ?? "Produit"}. {resume}
+              </>
+            ) : (
+              <>
+                {p.nom ?? "Produit"}. Nutri-Score {p.nutriScore?.toUpperCase() ?? "inconnu"}. NOVA {p.nova ?? "inconnu"}. Green-Score{" "}
+                {p.greenScore === "a-plus" ? "A plus" : (p.greenScore?.toUpperCase() ?? "inconnu")}. {resume}
+              </>
+            )}
           </p>
           <Verdict produit={p} />
           {resultat.depuisCache && <p className="text-xs text-doux">Copie enregistrée sur ce téléphone (réseau indisponible).</p>}

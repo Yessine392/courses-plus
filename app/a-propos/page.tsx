@@ -49,6 +49,14 @@ export default function APropos() {
             sous licence <abbr title="Open Database License">ODbL</abbr>, les photos sous licence CC-BY-SA.
           </p>
           <p>
+            Pour les cosmétiques, les fiches viennent d&apos;
+            <a className={lien} href="https://world.openbeautyfacts.org" target="_blank" rel="noreferrer">
+              Open Beauty Facts
+            </a>
+            , la base sœur d&apos;Open Food Facts (mêmes licences). Les parfums allergisants signalés sont les 26 que le règlement
+            européen sur les cosmétiques oblige à nommer.
+          </p>
+          <p>
             Les informations sur les additifs (fonction, évaluation de l&apos;Autorité européenne de sécurité des aliments) sont celles
             qu&apos;Open Food Facts publie ; nous les citons sans y ajouter de note « maison ». Les repères faible / modéré / élevé
             suivent les seuils officiels de l&apos;étiquetage nutritionnel britannique, utilisés par Open Food Facts.
@@ -72,7 +80,7 @@ export default function APropos() {
             cache. Les codes scannés ne sont ni enregistrés par l&apos;appli ni associés à une personne. Comme tout site web,
             l&apos;hébergeur (Vercel) peut conserver brièvement des journaux techniques.
           </li>
-          <li>Les photos des produits sont chargées directement depuis les serveurs d&apos;Open Food Facts.</li>
+          <li>Les photos des produits sont chargées directement depuis les serveurs d&apos;Open Food Facts et d&apos;Open Beauty Facts.</li>
           <li>La caméra ne sert qu&apos;à lire les codes-barres, sur votre téléphone ; aucune image n&apos;est envoyée.</li>
         </ul>
       </Section>

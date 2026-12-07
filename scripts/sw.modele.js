@@ -2,7 +2,7 @@
  * Service worker de Courses + (modèle : public/sw.js est généré au build).
  * - Pages : réseau d'abord, copie en cache en repli (hors ligne).
  * - Fichiers statiques de Next.js, polices, moteur ZXing : cache d'abord (immuables).
- * - Photos Open Food Facts : cache d'abord, 150 images au plus.
+ * - Photos Open Food Facts / Open Beauty Facts : cache d'abord, 150 images au plus.
  * - API : jamais mise en cache ici (l'historique local sert de copie hors ligne).
  */
 // Remplacé à chaque build par scripts/generer-sw.mjs : un nouveau déploiement
@@ -48,7 +48,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
 
   // Photos des produits (Open Food Facts)
-  if (url.hostname === "images.openfoodfacts.org") {
+  if (url.hostname === "images.openfoodfacts.org" || url.hostname === "images.openbeautyfacts.org") {
     e.respondWith(
       caches.open(CACHE_IMAGES).then(async (cache) => {
         const trouve = await cache.match(req);

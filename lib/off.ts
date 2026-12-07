@@ -25,6 +25,29 @@ import { Limiteur, obtenirCreneau, TropDAppels } from "./limiteur";
 
 /** Adresse de l'API (modifiable pour les tests locaux, ex. un faux serveur). */
 export const OFF_BASE = process.env.OFF_BASE_URL ?? "https://world.openfoodfacts.org";
+/** Open Beauty Facts (cosmétiques) : même logiciel, même API. */
+export const OBF_BASE = process.env.OBF_BASE_URL ?? "https://world.openbeautyfacts.org";
+
+/** Champs demandés pour un cosmétique (pas de Nutri-Score ni de nutrition). */
+export const CHAMPS_BEAUTE = [
+  "code",
+  "product_name",
+  "product_name_fr",
+  "generic_name_fr",
+  "brands",
+  "quantity",
+  "image_front_url",
+  "image_front_small_url",
+  "ingredients_text_fr",
+  "ingredients_text",
+  "ingredients_analysis_tags",
+  "labels_tags",
+  "origins",
+  "manufacturing_places",
+  "categories_tags",
+  "categories_hierarchy",
+  "last_modified_t",
+].join(",");
 
 /** Champs demandés pour une fiche produit (noms vérifiés dans la doc et sur une réponse réelle). */
 export const CHAMPS_PRODUIT = [
@@ -153,6 +176,7 @@ export function normaliserProduit(brut: Brut, code: string, maintenant = new Dat
   const boisson = categories.includes("en:beverages");
   return {
     code: texte(brut.code) ?? code,
+    famille: "aliment",
     nom: texte(brut.product_name_fr) ?? texte(brut.product_name) ?? texte(brut.generic_name_fr),
     marque: texte(brut.brands)?.split(",")[0].trim() ?? null,
     quantite: texte(brut.quantity),
@@ -317,6 +341,7 @@ async function attendreCreneau() {
 /** Un limiteur par type d'appel, avec une marge sous les limites d'OFF (15 et 10 par minute). */
 const LIMITES = {
   produit: new Limiteur(13),
+  beaute: new Limiteur(13),
   recherche: new Limiteur(8),
   taxonomie: new Limiteur(20),
 };
@@ -351,10 +376,24 @@ async function appelerOff(url: string, type: TypeAppel, delaiMs = 8000): Promise
   return rep;
 }
 
-/** Lit un produit. Renvoie `null` si le produit n'existe pas dans la base. */
+/** Lit un produit. Renvoie `null` si le produit n'existe ni dans Open Food Facts, ni dans Open Beauty Facts. */
 export async function lireProduitOff(code: string): Promise<Produit | null> {
-  const url = `${OFF_BASE}/api/v3/product/${encodeURIComponent(code)}?fields=${CHAMPS_PRODUIT}&lc=fr&cc=fr`;
-  const rep = await appelerOff(url, "produit");
+  const aliment = await lireDansBase(code, "produit");
+  if (aliment) return aliment;
+  // Code inconnu en alimentaire : c'est peut-être un cosmétique.
+  try {
+    return await lireDansBase(code, "beaute");
+  } catch {
+    return null; // Open Beauty Facts indisponible : on reste sur « inconnu »
+  }
+}
+
+async function lireDansBase(code: string, base: "produit" | "beaute"): Promise<Produit | null> {
+  const url =
+    base === "produit"
+      ? `${OFF_BASE}/api/v3/product/${encodeURIComponent(code)}?fields=${CHAMPS_PRODUIT}&lc=fr&cc=fr`
+      : `${OBF_BASE}/api/v3/product/${encodeURIComponent(code)}?fields=${CHAMPS_BEAUTE}&lc=fr&cc=fr`;
+  const rep = await appelerOff(url, base);
   if (rep.status === 404) return null;
   if (rep.status === 429 || rep.status >= 500) {
     throw new ErreurOff("Open Food Facts est très sollicité, réessayez dans un instant.", true);
@@ -363,7 +402,8 @@ export async function lireProduitOff(code: string): Promise<Produit | null> {
   if (!json) throw new ErreurOff("Réponse illisible d'Open Food Facts.", true);
   const resultat = (json.result as Brut | undefined)?.id;
   if (json.status === "failure" || resultat === "product_not_found" || !json.product) return null;
-  return normaliserProduit(json.product as Brut, code);
+  const produit = normaliserProduit(json.product as Brut, code);
+  return base === "beaute" ? { ...produit, famille: "beaute" } : produit;
 }
 
 /** Cherche des produits populaires d'une catégorie (France). */
@@ -396,9 +436,9 @@ export async function lireAdditifsOff(tags: string[]): Promise<FicheAdditif[]> {
   return tags.map((t) => normaliserAdditif(t, json[t]));
 }
 
-/** Lien vers la fiche OFF (pour consulter ou compléter). */
-export function lienOff(code: string): string {
-  return `${OFF_BASE}/product/${code}`;
+/** Lien vers la fiche OFF ou OBF (pour consulter ou compléter). */
+export function lienOff(code: string, famille: Produit["famille"] = "aliment"): string {
+  return `${famille === "beaute" ? "https://world.openbeautyfacts.org" : OFF_BASE}/product/${code}`;
 }
 
 /** Lien pour ajouter un produit inconnu sur Open Food Facts. */

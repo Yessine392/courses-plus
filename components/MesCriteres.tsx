@@ -105,6 +105,18 @@ export function MesCriteres() {
         </div>
       </Section>
 
+      <Section titre="Cosmétiques" id="titre-cosmetiques">
+        <div className="divide-y divide-bordure">
+          <Interrupteur
+            id="parfums"
+            libelle="Signaler les parfums allergisants"
+            aide="Les 26 parfums que la réglementation européenne oblige à nommer"
+            actif={c.eviterParfumsAllergisants}
+            changer={(v) => maj({ eviterParfumsAllergisants: v })}
+          />
+        </div>
+      </Section>
+
       <Section titre="Scan" id="titre-scan">
         <div className="divide-y divide-bordure">
           <Interrupteur id="son" libelle="Son discret à la détection" actif={c.son} changer={(v) => maj({ son: v })} />

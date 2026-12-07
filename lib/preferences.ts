@@ -6,6 +6,7 @@
  * serveur : l'analyse se fait entièrement dans le navigateur.
  */
 import { allergeneParTag, nomAllergene } from "./allergenes";
+import { parfumsAllergisants } from "./cosmetiques";
 import type { Candidat, Produit } from "./types";
 
 export interface Criteres {
@@ -17,6 +18,8 @@ export interface Criteres {
   additifsEvites: string[]; // tags OFF, ex. "en:e250"
   eviterUltraTransformes: boolean; // NOVA 4
   prendreEnCompteTraces: boolean;
+  /** Cosmétiques : signaler les 26 parfums allergisants à déclaration obligatoire. */
+  eviterParfumsAllergisants: boolean;
   son: boolean; // bip discret à la détection
   vibration: boolean;
 }
@@ -30,6 +33,7 @@ export const CRITERES_PAR_DEFAUT: Criteres = {
   additifsEvites: [],
   eviterUltraTransformes: false,
   prendreEnCompteTraces: true,
+  eviterParfumsAllergisants: false,
   son: true,
   vibration: true,
 };
@@ -76,7 +80,8 @@ export function aDesCriteres(c: Criteres): boolean {
     c.vegan ||
     c.sansHuileDePalme ||
     c.additifsEvites.length > 0 ||
-    c.eviterUltraTransformes
+    c.eviterUltraTransformes ||
+    c.eviterParfumsAllergisants
   );
 }
 
@@ -99,6 +104,7 @@ export interface Verdict {
 
 type DonneesAnalysables = Pick<Produit, "allergenes" | "traces" | "additifs" | "analyse" | "nova"> & {
   ingredients?: string | null;
+  famille?: Produit["famille"];
 };
 
 /**
@@ -111,6 +117,7 @@ export function analyserProduit(p: DonneesAnalysables, c: Criteres): Verdict {
   if (!aDesCriteres(c)) {
     return { statut: "sans-criteres", titre: "Aucun critère défini", alertes: [] };
   }
+  if (p.famille === "beaute") return analyserCosmetique(p, c);
   const alertes: Alerte[] = [];
   // Sans liste d'ingrédients, OFF ne peut pas détecter les allergènes de façon fiable.
   const ingredientsConnus = p.ingredients === undefined ? true : Boolean(p.ingredients);
@@ -160,6 +167,33 @@ export function analyserProduit(p: DonneesAnalysables, c: Criteres): Verdict {
     else if (p.nova === null) alertes.push({ gravite: "incertain", message: "Degré de transformation inconnu" });
   }
 
+  return conclure(alertes);
+}
+
+/** Cosmétiques : seuls les critères qui ont un sens pour eux (parfums allergisants, végan). */
+function analyserCosmetique(p: DonneesAnalysables, c: Criteres): Verdict {
+  const alertes: Alerte[] = [];
+  if (c.eviterParfumsAllergisants) {
+    if (!p.ingredients) {
+      alertes.push({ gravite: "incertain", message: "Liste des ingrédients absente : parfums impossibles à vérifier" });
+    } else {
+      const trouves = parfumsAllergisants(p.ingredients);
+      if (trouves.length === 1) alertes.push({ gravite: "contient", message: `Contient un parfum allergisant (${trouves[0].nom})` });
+      else if (trouves.length > 1) alertes.push({ gravite: "contient", message: `Contient ${trouves.length} parfums allergisants` });
+    }
+  }
+  if (c.vegan) {
+    if (p.analyse.vegan === "non") alertes.push({ gravite: "contient", message: "Non végan" });
+    else if (p.analyse.vegan !== "oui") alertes.push({ gravite: "incertain", message: "Statut végan inconnu" });
+  }
+  // Critères alimentaires seulement : rien à vérifier sur un cosmétique.
+  if (!c.eviterParfumsAllergisants && !c.vegan) {
+    return { statut: "sans-criteres", titre: "Vos critères concernent l'alimentation", alertes: [] };
+  }
+  return conclure(alertes);
+}
+
+function conclure(alertes: Alerte[]): Verdict {
   const bloquantes = alertes.filter((a) => a.gravite !== "incertain");
   if (bloquantes.length > 0) {
     return { statut: "attention", titre: `Attention : ${premiereMinuscule(bloquantes[0].message)}`, alertes };

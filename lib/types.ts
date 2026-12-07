@@ -23,8 +23,13 @@ export interface Nutriments100g {
   sel?: number;
 }
 
+/** Base d'origine : Open Food Facts (aliment) ou Open Beauty Facts (cosmétique). */
+export type Famille = "aliment" | "beaute";
+
 export interface Produit {
   code: string;
+  /** Absent sur les fiches enregistrées avant la v2 : on considère alors « aliment ». */
+  famille?: Famille;
   nom: string | null;
   marque: string | null;
   quantite: string | null;

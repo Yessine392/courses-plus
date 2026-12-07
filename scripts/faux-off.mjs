@@ -1,6 +1,7 @@
 // Faux serveur Open Food Facts pour tester l'appli sans réseau :
 //   node scripts/faux-off.mjs   puis   OFF_BASE_URL=http://localhost:4100 npm run dev
-// Codes connus : 3017624010701 (pâte à tartiner) ; tout autre code → produit inconnu.
+// Codes connus : 3017624010701 (pâte à tartiner) ; 3600523614455 (gel douche, sous /obf,
+// avec OBF_BASE_URL=http://localhost:4100/obf) ; tout autre code → produit inconnu.
 import http from "node:http";
 
 const produit = {
@@ -25,6 +26,17 @@ const produit = {
   nutriments: { "energy-kcal_100g": 539, fat_100g: 30.9, "saturated-fat_100g": 10.6, carbohydrates_100g: 57.5, sugars_100g: 56.3, proteins_100g: 6.3, salt_100g: 0.107 },
   last_modified_t: 1790963552,
 };
+const cosmetique = {
+  code: "3600523614455",
+  product_name: "Gel douche fleur d'oranger",
+  brands: "Exemple",
+  quantity: "250 ml",
+  ingredients_text: "Aqua, Sodium Laureth Sulfate, Cocamidopropyl Betaine, Parfum, Sodium Chloride, Limonene, Linalool, Citral.",
+  ingredients_analysis_tags: ["en:vegan"],
+  labels_tags: [],
+  categories_hierarchy: ["en:shower-gels"],
+  last_modified_t: 1790963552,
+};
 const candidats = [
   { code: "3330720237361", product_name: "Pâte à tartiner noisettes", brands: "Georgelin", nutriscore_grade: "e", nova_group: 4 },
   { code: "1111111111116", product_name: "Purée de noisettes", brands: "Jean Hervé", nutriscore_grade: "c", nova_group: 1, ingredients_analysis_tags: ["en:vegan"] },
@@ -37,6 +49,12 @@ http
     const url = new URL(req.url, "http://x");
     res.setHeader("Content-Type", "application/json");
     console.log(req.method, url.pathname, req.headers["user-agent"]);
+    if (url.pathname.startsWith("/obf/api/v3/product/")) {
+      const code = url.pathname.split("/").pop();
+      if (code === cosmetique.code) return res.end(JSON.stringify({ code, status: "success", result: { id: "product_found" }, product: cosmetique }));
+      res.statusCode = 404;
+      return res.end(JSON.stringify({ code, status: "failure", result: { id: "product_not_found" }, errors: [] }));
+    }
     if (url.pathname.startsWith("/api/v3/product/")) {
       const code = url.pathname.split("/").pop();
       if (code === produit.code) return res.end(JSON.stringify({ code, status: "success", result: { id: "product_found" }, product: produit }));

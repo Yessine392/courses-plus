@@ -21,7 +21,8 @@ export function Ingredients({ produit }: { produit: Produit }) {
       ) : (
         <p className="text-doux">La liste des ingrédients n&apos;a pas encore été saisie pour ce produit.</p>
       )}
-      <dl className="grid gap-2 text-sm">
+      {/* Allergènes alimentaires : sans objet pour un cosmétique (voir « Parfums allergisants »). */}
+      {produit.famille !== "beaute" && <dl className="grid gap-2 text-sm">
         <div className="flex flex-wrap gap-x-2">
           <dt className="font-semibold">Allergènes :</dt>
           <dd>{produit.allergenes.length ? produit.allergenes.map(nomAllergene).join(", ") : produit.ingredients ? "aucun déclaré" : "inconnus"}</dd>
@@ -30,7 +31,7 @@ export function Ingredients({ produit }: { produit: Produit }) {
           <dt className="font-semibold">Peut contenir :</dt>
           <dd>{produit.traces.length ? produit.traces.map(nomAllergene).join(", ") : "aucune trace signalée"}</dd>
         </div>
-      </dl>
+      </dl>}
     </div>
   );
 }
