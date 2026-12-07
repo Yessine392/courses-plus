@@ -5,6 +5,7 @@
  * en entier par les lecteurs d'écran. Les segments se remplissent en cascade.
  */
 import * as m from "motion/react-m";
+import { useEntreeAnimee } from "@/lib/entree";
 import type { GroupeNova, NoteGreen, NoteNutri } from "@/lib/types";
 
 interface Echelon {
@@ -63,6 +64,7 @@ function Indicateur({
   compact?: boolean;
   delai?: number;
 }) {
+  const animer = useEntreeAnimee();
   const index = echelle.findIndex((e) => e.cle === valeur);
   const courant = index >= 0 ? echelle[index] : null;
   return (
@@ -73,7 +75,7 @@ function Indicateur({
     >
       <span className="text-[0.7rem] font-semibold uppercase tracking-wide text-doux">{titre}</span>
       <m.span
-        initial={{ scale: 0.6, opacity: 0 }}
+        initial={animer ? { scale: 0.6, opacity: 0 } : false}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: "spring", stiffness: 420, damping: 22, delay: delai }}
         className={`grid place-items-center rounded-2xl font-extrabold leading-none ${compact ? "size-11 text-xl" : "size-14 text-3xl"}`}
@@ -88,7 +90,7 @@ function Indicateur({
             key={e.cle}
             className="h-1.5 flex-1 origin-left rounded-full"
             style={{ background: courant && i <= index ? e.fond : "var(--bordure)" }}
-            initial={{ scaleX: 0 }}
+            initial={animer ? { scaleX: 0 } : false}
             animate={{ scaleX: 1 }}
             transition={{ delay: delai + 0.15 + i * 0.05, duration: 0.25 }}
           />

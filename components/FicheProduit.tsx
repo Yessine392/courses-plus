@@ -11,6 +11,7 @@ import { labelsLisibles } from "@/lib/labels";
 import { resumerProduit } from "@/lib/resume";
 import { lireComparaison } from "@/lib/db";
 import { useDonneesLocales } from "@/lib/hooks";
+import { useEntreeAnimee } from "@/lib/entree";
 import type { Produit } from "@/lib/types";
 import { ActionsProduit } from "./ActionsProduit";
 import { Additifs } from "./Additifs";
@@ -33,6 +34,7 @@ const cascade = {
 };
 
 export function FicheProduit({ produit, depuisCache }: { produit: Produit; depuisCache?: boolean }) {
+  const animer = useEntreeAnimee();
   const { donnees: comparaison } = useDonneesLocales(lireComp, [] as string[]);
   const labels = labelsLisibles(produit.labels);
   const incomplet = !produit.ingredients || !produit.nutriScore || Object.keys(produit.nutriments).every((k) => produit.nutriments[k as keyof typeof produit.nutriments] === undefined);
@@ -136,7 +138,7 @@ export function FicheProduit({ produit, depuisCache }: { produit: Produit; depui
   return (
     <article className="space-y-3" aria-labelledby={`titre-${produit.code}`}>
       {blocs.map((bloc, i) => (
-        <m.div key={i} custom={i} variants={cascade} initial="cache" animate="visible">
+        <m.div key={i} custom={i} variants={cascade} initial={animer ? "cache" : false} animate="visible">
           {bloc}
         </m.div>
       ))}

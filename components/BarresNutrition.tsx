@@ -1,6 +1,7 @@
 "use client";
 /** Valeurs nutritionnelles pour 100 g / 100 ml, en barres « faible / modéré / élevé ». */
 import * as m from "motion/react-m";
+import { useEntreeAnimee } from "@/lib/entree";
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import { formaterNombre, LIBELLE_NIVEAU, lignesNutrition } from "@/lib/nutrition";
 import type { Niveau, Produit } from "@/lib/types";
@@ -9,6 +10,7 @@ const COULEUR: Record<Niveau, string> = { low: "#038141", moderate: "#e0a100", h
 const ICONE = { low: ArrowDown, moderate: Minus, high: ArrowUp };
 
 export function BarresNutrition({ produit }: { produit: Produit }) {
+  const animer = useEntreeAnimee();
   const lignes = lignesNutrition(produit).filter((l) => l.valeur !== undefined);
   if (lignes.length === 0) {
     return <p className="text-doux">Les valeurs nutritionnelles n&apos;ont pas encore été saisies pour ce produit.</p>;
@@ -38,7 +40,7 @@ export function BarresNutrition({ produit }: { produit: Produit }) {
                 <m.div
                   className="h-full origin-left rounded-full"
                   style={{ background: l.niveau ? COULEUR[l.niveau] : "var(--accent)", width: `${Math.max(3, l.remplissage * 100)}%` }}
-                  initial={{ scaleX: 0 }}
+                  initial={animer ? { scaleX: 0 } : false}
                   whileInView={{ scaleX: 1 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.6, delay: i * 0.05, ease: [0.22, 1, 0.36, 1] }}

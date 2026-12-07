@@ -1,27 +1,47 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageProduit } from "@/components/PageProduit";
+import type { EtatChargement } from "@/lib/api";
+import { formatCodeAccepte, nettoyerCode } from "@/lib/codebarre";
+import { produitEnCache } from "@/lib/produit-serveur";
 
 export const metadata: Metadata = { title: "Fiche produit" };
 
 /**
  * Fiche détaillée : /produit?code=…
- * Une seule page statique pour tous les produits, ce qui permet de l'ouvrir
- * hors ligne (les données viennent alors de l'historique du téléphone).
+ * La fiche est rendue par le serveur (affichage immédiat, même sur un téléphone
+ * modeste). Hors ligne, le service worker sert la dernière copie de la page et
+ * la fiche est alors lue dans l'historique du téléphone.
  */
-/**
- * Petit script lancé dès la lecture du HTML : la fiche est demandée au serveur
- * pendant que l'appli se charge, au lieu d'attendre la fin du chargement.
- */
-const PRECHARGEMENT = `try{var c=new URLSearchParams(location.search).get("code");if(c&&/^\\d{6,14}$/.test(c)&&navigator.onLine!==false){window.__prechargement={code:c,reponse:fetch("/api/produit/"+c).then(function(r){return r.json()})}}}catch(e){}`;
-
-export default function Page() {
+export default function Page({ searchParams }: PageProps<"/produit">) {
   return (
-    <>
-      <script dangerouslySetInnerHTML={{ __html: PRECHARGEMENT }} />
-    <Suspense fallback={<div aria-busy="true" className="min-h-[100dvh] p-6 text-doux">Chargement…</div>}>
-      <PageProduit />
+    <Suspense fallback={<Squelette />}>
+      <FicheServeur searchParams={searchParams} />
     </Suspense>
-    </>
+  );
+}
+
+async function FicheServeur({ searchParams }: { searchParams: PageProps<"/produit">["searchParams"] }) {
+  const brut = (await searchParams).code;
+  const code = nettoyerCode(typeof brut === "string" ? brut : "");
+  let initial: EtatChargement | undefined;
+  if (formatCodeAccepte(code)) {
+    try {
+      const r = await produitEnCache(code);
+      if (r.statut === "trouve") initial = { etat: "trouve", produit: r.produit, depuisCache: false };
+      else if (r.statut === "inconnu") initial = { etat: "inconnu", code };
+    } catch {
+      // Open Food Facts indisponible : le téléphone réessaiera (avec repli sur l'historique).
+    }
+  }
+  return <PageProduit initial={initial} />;
+}
+
+function Squelette() {
+  return (
+    <div aria-busy="true" className="min-h-[100dvh] space-y-3 px-3 pt-20">
+      <div className="h-72 animate-pulse rounded-[28px] bg-bordure" />
+      <div className="h-40 animate-pulse rounded-[24px] bg-bordure" />
+    </div>
   );
 }

@@ -5,19 +5,26 @@ import { useSearchParams } from "next/navigation";
 import { CloudOff, PackageSearch, RefreshCw, ServerCrash } from "lucide-react";
 import { chargerProduit, type EtatChargement } from "@/lib/api";
 import { ajouterHistorique } from "@/lib/db";
+import { EntreeAnimee } from "@/lib/entree";
 import { formatCodeAccepte, nettoyerCode } from "@/lib/codebarre";
 import { lienAjoutOff } from "@/lib/off";
 import { EnTetePage } from "./EnTetePage";
 import { classeBoutonPrincipal, classeBoutonSecondaire, EtatMessage } from "./EtatMessage";
 import { FicheProduit } from "./FicheProduit";
 
-export function PageProduit() {
+export function PageProduit({ initial }: { initial?: EtatChargement }) {
   const code = nettoyerCode(useSearchParams().get("code") ?? "");
-  const [etat, setEtat] = useState<EtatChargement | null>(null);
+  // Fiche déjà rendue par le serveur pour ce code : rien à recharger.
+  const initialValide = initial && (initial.etat === "trouve" ? initial.produit.code : initial.code) === code ? initial : null;
+  const [etat, setEtat] = useState<EtatChargement | null>(initialValide);
   const [essai, setEssai] = useState(0);
 
   useEffect(() => {
     if (!formatCodeAccepte(code)) return;
+    if (initialValide && essai === 0) {
+      if (initialValide.etat === "trouve") void ajouterHistorique(initialValide.produit).catch(() => undefined);
+      return;
+    }
     let annule = false;
     chargerProduit(code).then((r) => {
       if (annule) return;
@@ -27,9 +34,11 @@ export function PageProduit() {
     return () => {
       annule = true;
     };
+    // initialValide ne change pas pendant la vie de la page
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, essai]);
 
-  const actuel = etat && (etat.etat === "trouve" ? etat.produit.code : etat.code) === code ? etat : null;
+  const actuel = etat && (etat.etat === "trouve" ? etat.produit.code : etat.code) === code ? etat : initialValide;
 
   return (
     <div className="min-h-[100dvh] px-3">
@@ -42,7 +51,9 @@ export function PageProduit() {
           <div className="h-40 animate-pulse rounded-[24px] bg-bordure" />
         </div>
       ) : actuel.etat === "trouve" ? (
-        <FicheProduit produit={actuel.produit} depuisCache={actuel.depuisCache} />
+        <EntreeAnimee value={actuel !== initialValide}>
+          <FicheProduit produit={actuel.produit} depuisCache={actuel.depuisCache} />
+        </EntreeAnimee>
       ) : actuel.etat === "inconnu" ? (
         <EtatMessage
           icone={<PackageSearch aria-hidden className="size-8" />}

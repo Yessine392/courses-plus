@@ -3,23 +3,10 @@
  * Proxy vers Open Food Facts avec cache de 24 h (cache Next.js + CDN).
  * Aucun journal applicatif : le code scanné n'est ni enregistré ni associé à une personne.
  */
-import { cacheLife } from "next/cache";
 import { formatCodeAccepte, nettoyerCode } from "@/lib/codebarre";
-import { ErreurOff, lireProduitOff } from "@/lib/off";
+import { ErreurOff } from "@/lib/off";
+import { produitEnCache } from "@/lib/produit-serveur";
 import type { ReponseProduit } from "@/lib/types";
-
-/** Résultat mis en cache 24 h (« use cache » ne peut pas être dans le handler lui-même). */
-async function produitEnCache(code: string): Promise<ReponseProduit> {
-  "use cache";
-  const produit = await lireProduitOff(code);
-  if (produit) {
-    cacheLife({ stale: 3600, revalidate: 86400, expire: 7 * 86400 });
-    return { statut: "trouve", produit };
-  }
-  // Un produit inconnu peut être ajouté à tout moment : cache plus court.
-  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
-  return { statut: "inconnu", code };
-}
 
 export async function GET(_req: Request, ctx: RouteContext<"/api/produit/[code]">) {
   const code = nettoyerCode((await ctx.params).code);
