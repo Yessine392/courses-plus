@@ -97,7 +97,12 @@ self.addEventListener("fetch", (e) => {
           return rep;
         } catch {
           if (estRsc) return Response.error(); // Next.js bascule alors sur une navigation classique
-          return (await cache.match(cle)) ?? (await cache.match("/hors-ligne.html")) ?? Response.error();
+          const copie = await cache.match(cle);
+          if (copie) return copie;
+          // Fiche jamais ouverte en ligne : la version « téléphone » la lit dans l'historique.
+          const fiche = url.pathname.match(/^\/produit\/(\d{6,14})$/);
+          if (fiche) return Response.redirect(`/produit?code=${fiche[1]}`, 302);
+          return (await cache.match("/hors-ligne.html")) ?? Response.error();
         }
       })(),
     );

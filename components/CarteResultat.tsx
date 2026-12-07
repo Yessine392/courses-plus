@@ -122,7 +122,7 @@ function Contenu({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer:
           </p>
           <Verdict produit={p} />
           {resultat.depuisCache && <p className="text-xs text-doux">Copie enregistrée sur ce téléphone (réseau indisponible).</p>}
-          <Link href={`/produit?code=${p.code}`} className={`${classeBoutonPrincipal} w-full`}>
+          <Link href={`/produit/${p.code}`} className={`${classeBoutonPrincipal} w-full`}>
             Voir la fiche complète <ArrowRight aria-hidden className="size-5" />
           </Link>
           <ActionsProduit produit={p} />

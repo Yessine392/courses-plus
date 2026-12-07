@@ -77,7 +77,7 @@ export function Alternatives({ produit }: { produit: Produit }) {
           {choix.map((c, i) => (
             <m.li key={c.code} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07 }}>
               <Link
-                href={`/produit?code=${c.code}`}
+                href={`/produit/${c.code}`}
                 className="flex items-center gap-3 rounded-2xl border border-bordure p-2 pr-3 transition-colors hover:bg-accent-doux"
               >
                 <ImageProduit src={c.imagePetite} alt="" taille={52} />

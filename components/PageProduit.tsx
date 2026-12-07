@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CloudOff, PackageSearch, RefreshCw, ServerCrash } from "lucide-react";
 import { chargerProduit, type EtatChargement } from "@/lib/api";
 import { ajouterHistorique } from "@/lib/db";
@@ -12,8 +12,17 @@ import { EnTetePage } from "./EnTetePage";
 import { classeBoutonPrincipal, classeBoutonSecondaire, EtatMessage } from "./EtatMessage";
 import { FicheProduit } from "./FicheProduit";
 
-export function PageProduit({ initial }: { initial?: EtatChargement }) {
+/** /produit?code=… : en ligne, on bascule sur la fiche rendue par le serveur ; hors ligne, on lit l'historique. */
+export function PageProduitHorsLigne() {
   const code = nettoyerCode(useSearchParams().get("code") ?? "");
+  const router = useRouter();
+  useEffect(() => {
+    if (formatCodeAccepte(code) && navigator.onLine) router.replace(`/produit/${code}${window.location.hash}`);
+  }, [code, router]);
+  return <PageProduit code={code} />;
+}
+
+export function PageProduit({ code, initial }: { code: string; initial?: EtatChargement }) {
   // Fiche déjà rendue par le serveur pour ce code : rien à recharger.
   const initialValide = initial && (initial.etat === "trouve" ? initial.produit.code : initial.code) === code ? initial : null;
   const [etat, setEtat] = useState<EtatChargement | null>(initialValide);

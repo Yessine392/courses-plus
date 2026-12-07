@@ -58,7 +58,7 @@ export function BilanListe() {
           <ul className="space-y-1.5">
             {b.aRemplacer.map((p) => (
               <li key={p.code}>
-                <Link href={`/produit?code=${p.code}#titre-alternatives`} className="flex items-center gap-2 rounded-2xl px-2 py-1.5 text-sm hover:bg-bordure">
+                <Link href={`/produit/${p.code}#titre-alternatives`} className="flex items-center gap-2 rounded-2xl px-2 py-1.5 text-sm hover:bg-bordure">
                   <span className="min-w-0 flex-1 truncate">{p.nom ?? p.code}</span>
                   <PastilleNutri note={p.nutriScore} />
                   <PastilleNova nova={p.nova} />

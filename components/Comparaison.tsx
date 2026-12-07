@@ -73,7 +73,7 @@ export function Comparaison() {
                       <X aria-hidden className="size-4" />
                     </button>
                   </div>
-                  <Link href={`/produit?code=${p.code}`} className="mt-2 line-clamp-2 font-semibold">
+                  <Link href={`/produit/${p.code}`} className="mt-2 line-clamp-2 font-semibold">
                     {p.nom ?? p.code}
                   </Link>
                   <span className="block truncate text-xs text-doux">{p.marque}</span>

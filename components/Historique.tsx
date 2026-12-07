@@ -91,7 +91,7 @@ export function Historique() {
         <ul className="space-y-2">
           {visibles.map((e, i) => (
             <m.li key={e.code} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 10) * 0.03 }}>
-              <Link href={`/produit?code=${e.code}`} className="flex items-center gap-3 rounded-[20px] border border-bordure bg-surface-pleine p-2 pr-3">
+              <Link href={`/produit/${e.code}`} className="flex items-center gap-3 rounded-[20px] border border-bordure bg-surface-pleine p-2 pr-3">
                 <ImageProduit src={e.produit.imagePetite} alt="" taille={56} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">

@@ -131,7 +131,7 @@ function Ligne({ article }: { article: ArticleListe }) {
       {article.code && <ImageProduit src={article.image} alt="" taille={40} />}
       <span className="min-w-0 flex-1">
         {article.code ? (
-          <Link href={`/produit?code=${article.code}`} className={`block truncate font-medium ${article.coche ? "line-through" : ""}`}>
+          <Link href={`/produit/${article.code}`} className={`block truncate font-medium ${article.coche ? "line-through" : ""}`}>
             {article.libelle}
           </Link>
         ) : (
