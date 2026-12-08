@@ -16,6 +16,7 @@ module.exports = {
         "http://localhost:3200/produit/3017624010701",
         "http://localhost:3200/liste",
         "http://localhost:3200/criteres",
+        "http://localhost:3200/placard",
       ],
       numberOfRuns: 3,
       settings: { chromeFlags: "--no-sandbox --headless=new" },

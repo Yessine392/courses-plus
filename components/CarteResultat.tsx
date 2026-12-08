@@ -12,6 +12,7 @@ import { resumerProduit } from "@/lib/resume";
 import { resumerCosmetique } from "@/lib/cosmetiques";
 import type { EtatChargement } from "@/lib/api";
 import { ActionsProduit } from "./ActionsProduit";
+import { BoutonPeremption } from "./BoutonPeremption";
 import { classeBoutonPrincipal, classeBoutonSecondaire, EtatMessage } from "./EtatMessage";
 import { ImageProduit } from "./ImageProduit";
 import { TroisNotes } from "./Notes";
@@ -126,6 +127,7 @@ function Contenu({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer:
             Voir la fiche complète <ArrowRight aria-hidden className="size-5" />
           </Link>
           <ActionsProduit produit={p} />
+          <BoutonPeremption produit={p} />
         </div>
       );
     }

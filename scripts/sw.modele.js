@@ -11,7 +11,7 @@ const VERSION = "__VERSION__";
 const CACHE_PAGES = `pages-${VERSION}`;
 const CACHE_STATIQUE = `statique-${VERSION}`;
 const CACHE_IMAGES = `images-${VERSION}`;
-const PAGES = ["/", "/liste", "/liste/importer", "/historique", "/criteres", "/comparer", "/produit", "/a-propos", "/hors-ligne.html"];
+const PAGES = ["/", "/liste", "/liste/importer", "/placard", "/historique", "/criteres", "/comparer", "/produit", "/a-propos", "/hors-ligne.html"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
@@ -107,4 +107,117 @@ self.addEventListener("fetch", (e) => {
       })(),
     );
   }
+});
+
+/* ------------------------------------------------------------------ */
+/* Alertes de péremption en arrière-plan (Android, appli installée)     */
+/* Même règle que lib/peremption.ts : produits actifs dont la date est  */
+/* dans le délai choisi. Les données restent sur le téléphone.          */
+/* ------------------------------------------------------------------ */
+
+function jourLocal(d = new Date()) {
+  const deux = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
+}
+
+function joursRestants(date, aujourdhui) {
+  const vers = (s) => {
+    const [a, m, j] = s.split("-").map(Number);
+    return Date.UTC(a, m - 1, j);
+  };
+  return Math.round((vers(date) - vers(aujourdhui)) / 86400000);
+}
+
+/** Ouvre la base de l'appli sans jamais la créer (si l'appli ne l'a pas encore créée, on ne fait rien). */
+function ouvrirBase() {
+  return new Promise((ok, ko) => {
+    const req = indexedDB.open("coursesplus");
+    req.onupgradeneeded = () => req.transaction.abort();
+    req.onsuccess = () => ok(req.result);
+    req.onerror = () => ko(req.error);
+  });
+}
+
+const lireTout = (db, nom) =>
+  new Promise((ok, ko) => {
+    const r = db.transaction(nom).objectStore(nom).getAll();
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ko(r.error);
+  });
+
+const lireCle = (db, nom, cle) =>
+  new Promise((ok, ko) => {
+    const r = db.transaction(nom).objectStore(nom).get(cle);
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ko(r.error);
+  });
+
+const ecrireCle = (db, nom, valeur, cle) =>
+  new Promise((ok, ko) => {
+    const t = db.transaction(nom, "readwrite");
+    t.objectStore(nom).put(valeur, cle);
+    t.oncomplete = () => ok();
+    t.onerror = () => ko(t.error);
+  });
+
+async function alerterPeremption() {
+  let db;
+  try {
+    db = await ouvrirBase();
+  } catch {
+    return;
+  }
+  if (!db.objectStoreNames.contains("placard")) return db.close();
+  const reglages = { delai: 2, ...((await lireCle(db, "reglages", "alertes")) || {}) };
+  const aujourdhui = jourLocal();
+  const urgents = (await lireTout(db, "placard"))
+    .filter((e) => e.etat === "actif" && joursRestants(e.date, aujourdhui) <= reglages.delai)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (self.navigator.setAppBadge) {
+    if (urgents.length) self.navigator.setAppBadge(urgents.length).catch(() => undefined);
+    else self.navigator.clearAppBadge?.().catch(() => undefined);
+  }
+  if (urgents.length && reglages.derniereAlerte !== aujourdhui) {
+    const echeance = (e) => {
+      const n = joursRestants(e.date, aujourdhui);
+      return n === 0 ? "aujourd'hui" : n === 1 ? "demain" : n > 1 ? `dans ${n} jours` : "date dépassée";
+    };
+    const titre = urgents.length === 1 ? `${urgents[0].libelle} : ${echeance(urgents[0])}` : `${urgents.length} produits à finir bientôt`;
+    const corps =
+      urgents.length === 1
+        ? "Ouvrez Courses + pour des idées pour le finir."
+        : urgents.slice(0, 4).map((e) => `${e.libelle} (${echeance(e)})`).join(", ") + (urgents.length > 4 ? "…" : "");
+    await self.registration.showNotification(titre, {
+      body: corps,
+      tag: "peremption",
+      icon: "/icones/icone-192.png",
+      badge: "/icones/icone-192.png",
+      data: { url: "/placard" },
+    });
+    await ecrireCle(db, "reglages", { ...reglages, derniereAlerte: aujourdhui }, "alertes");
+  }
+  db.close();
+}
+
+self.addEventListener("periodicsync", (e) => {
+  if (e.tag === "peremption") e.waitUntil(alerterPeremption());
+});
+
+// Toucher la notification ouvre (ou ramène au premier plan) la page du placard.
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const cible = new URL(e.notification.data?.url || "/placard", self.location.origin).href;
+  e.waitUntil(
+    (async () => {
+      const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const f of fenetres) {
+        if ("focus" in f) {
+          await f.focus();
+          if ("navigate" in f) await f.navigate(cible).catch(() => undefined);
+          return;
+        }
+      }
+      await self.clients.openWindow(cible);
+    })(),
+  );
 });

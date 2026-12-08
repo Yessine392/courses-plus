@@ -27,6 +27,8 @@ Données : [Open Food Facts](https://world.openfoodfacts.org) (base sous licence
 - **Fiche produit sur `/produit/{code}`**, rendue par le serveur et gardée en cache comme une page statique. `/produit?code=…` reste la version hors ligne (lecture de l'historique).
 - **Plus rapide** : écran de scan allégé (panneaux et animations chargés à la demande), moteur de détection non téléchargé sans caméra.
 - **Plus robuste** : limiteur d'appels vers Open Food Facts (pause d'une minute après un refus), service worker versionné à chaque déploiement.
+- **Dates de péremption (« Placard »)** : après un scan, « Date de péremption » (DLC ou DDM, raccourcis +3 jours, +1 semaine…), ou ajout à la main pour les restes. Produits triés par urgence, conseils différents pour une DLC et une DDM dépassées, idées pour finir chaque produit (choisies sur le téléphone selon sa catégorie ou son nom), bilan anti-gaspi du mois.
+- **Alertes sans serveur** : pastille sur l'icône et notification du jour à l'ouverture de l'appli ; vérification en arrière-plan sur Android quand l'appli est installée (synchronisation périodique du service worker) ; rappels à ajouter à l'agenda (fichier .ics) qui fonctionnent partout, iPhone compris.
 - **Vérification automatique** à chaque pull request : lint, tests unitaires, build, tests de bout en bout (Playwright) et Lighthouse CI.
 
 ## Lancer en local
@@ -91,6 +93,9 @@ lib/limiteur.ts       limiteur d'appels vers Open Food Facts
 lib/cosmetiques.ts    parfums allergisants (cosmétiques)
 lib/bilan.ts          bilan de la liste
 lib/partage.ts        encodage de la liste dans un lien
+lib/peremption.ts     dates de péremption : urgences, conseils DLC/DDM, alertes, fichier agenda
+lib/restes.ts         idées pour finir les restes
+lib/alertes.ts        notifications, pastille de l'icône, synchronisation périodique
 scripts/sw.modele.js  service worker (hors ligne), copié en public/sw.js avec une version à chaque build
 tests/                tests unitaires
 e2e/                  tests de bout en bout (Playwright)

@@ -4,6 +4,7 @@
  */
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { ProduitBilan } from "./bilan";
+import type { EntreePlacard, TypeDate } from "./peremption";
 import type { Produit } from "./types";
 
 export interface EntreeHistorique {
@@ -26,17 +27,26 @@ interface Schema extends DBSchema {
   historique: { key: string; value: EntreeHistorique; indexes: { vuLe: string } };
   favoris: { key: string; value: { code: string; ajouteLe: string } };
   liste: { key: string; value: ArticleListe; indexes: { ajouteLe: string } };
+  placard: { key: string; value: EntreePlacard; indexes: { date: string } };
+  reglages: { key: string; value: unknown };
 }
 
 let promesse: Promise<IDBPDatabase<Schema>> | null = null;
 
 function base() {
   if (!promesse) {
-    promesse = openDB<Schema>("coursesplus", 1, {
-      upgrade(db) {
-        db.createObjectStore("historique", { keyPath: "code" }).createIndex("vuLe", "vuLe");
-        db.createObjectStore("favoris", { keyPath: "code" });
-        db.createObjectStore("liste", { keyPath: "id" }).createIndex("ajouteLe", "ajouteLe");
+    promesse = openDB<Schema>("coursesplus", 2, {
+      upgrade(db, ancienne) {
+        if (ancienne < 1) {
+          db.createObjectStore("historique", { keyPath: "code" }).createIndex("vuLe", "vuLe");
+          db.createObjectStore("favoris", { keyPath: "code" });
+          db.createObjectStore("liste", { keyPath: "id" }).createIndex("ajouteLe", "ajouteLe");
+        }
+        if (ancienne < 2) {
+          // v2 : dates de péremption (« placard ») et réglages lus aussi par le service worker.
+          db.createObjectStore("placard", { keyPath: "id" }).createIndex("date", "date");
+          db.createObjectStore("reglages");
+        }
       },
     });
   }
@@ -199,4 +209,70 @@ export async function lireProduitsDeLaListe(): Promise<ProduitBilan[]> {
       };
     }),
   );
+}
+
+/* Placard : dates de péremption ------------------------------------- */
+
+export async function lirePlacard(): Promise<EntreePlacard[]> {
+  const db = await base();
+  return db.getAllFromIndex("placard", "date");
+}
+
+export async function ajouterAuPlacard(e: {
+  libelle: string;
+  code?: string;
+  image?: string | null;
+  categories?: string[];
+  date: string;
+  type: TypeDate;
+}): Promise<EntreePlacard> {
+  const db = await base();
+  const nouvelle: EntreePlacard = { ...e, id: crypto.randomUUID(), etat: "actif", ajouteLe: new Date().toISOString() };
+  await db.put("placard", nouvelle);
+  signaler();
+  return nouvelle;
+}
+
+export async function majPlacard(e: EntreePlacard) {
+  const db = await base();
+  await db.put("placard", e);
+  signaler();
+}
+
+/** Consommé ou jeté : l'entrée est gardée 60 jours pour le bilan anti-gaspi. */
+export async function terminerPlacard(e: EntreePlacard, etat: "consomme" | "jete") {
+  await majPlacard({ ...e, etat, termineLe: new Date().toISOString() });
+  const db = await base();
+  const limite = new Date(Date.now() - 60 * 86_400_000).toISOString();
+  for (const ancienne of await db.getAll("placard")) {
+    if (ancienne.termineLe && ancienne.termineLe < limite) await db.delete("placard", ancienne.id);
+  }
+}
+
+export async function retirerPlacard(id: string) {
+  const db = await base();
+  await db.delete("placard", id);
+  signaler();
+}
+
+/* Réglages partagés avec le service worker ---------------------------- */
+
+export interface ReglagesAlertes {
+  /** Alerter combien de jours avant la date (0 = le jour même). */
+  delai: number;
+  /** Dernier jour (AAAA-MM-JJ) où une notification a été montrée, pour n'en montrer qu'une par jour. */
+  derniereAlerte?: string;
+}
+
+export const REGLAGES_ALERTES_DEFAUT: ReglagesAlertes = { delai: 2 };
+
+export async function lireReglagesAlertes(): Promise<ReglagesAlertes> {
+  const db = await base();
+  return { ...REGLAGES_ALERTES_DEFAUT, ...((await db.get("reglages", "alertes")) as Partial<ReglagesAlertes> | undefined) };
+}
+
+export async function enregistrerReglagesAlertes(r: ReglagesAlertes) {
+  const db = await base();
+  await db.put("reglages", r, "alertes");
+  signaler();
 }

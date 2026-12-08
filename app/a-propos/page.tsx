@@ -79,8 +79,9 @@ export default function APropos() {
         <ul className="list-disc space-y-1.5 pl-5 leading-relaxed">
           <li>Aucun compte, aucun cookie, aucun outil de mesure d&apos;audience, aucune publicité.</li>
           <li>
-            Vos critères, votre historique, vos favoris et votre liste de courses sont enregistrés <strong>uniquement sur votre
-            téléphone</strong>. Vos critères ne sont jamais envoyés : les alternatives sont triées sur l&apos;appareil.
+            Vos critères, votre historique, vos favoris, votre liste de courses et vos dates de péremption sont enregistrés{" "}
+            <strong>uniquement sur votre téléphone</strong>. Les alertes sont calculées sur le téléphone : aucun serveur ne connaît le
+            contenu de votre placard. Vos critères ne sont jamais envoyés : les alternatives sont triées sur l&apos;appareil.
           </li>
           <li>
             Pour afficher une fiche, le code-barres passe par notre serveur, qui interroge Open Food Facts et garde la réponse en

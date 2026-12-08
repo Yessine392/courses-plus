@@ -5,6 +5,7 @@ import { BarreNavigation } from "@/components/BarreNavigation";
 import { PiedDePage } from "@/components/PiedDePage";
 import { FournisseurMouvement } from "@/components/FournisseurMouvement";
 import { EnregistrementSW } from "@/components/EnregistrementSW";
+import { VerificationPlacard } from "@/components/VerificationPlacard";
 import { BandeauHorsLigne } from "@/components/BandeauHorsLigne";
 
 // Police Inter, servie par notre domaine (next/font) : aucune requête à Google côté visiteur.
@@ -52,6 +53,7 @@ export default function RacineLayout({ children }: LayoutProps<"/">) {
           <BarreNavigation />
         </FournisseurMouvement>
         <EnregistrementSW />
+        <VerificationPlacard />
       </body>
     </html>
   );

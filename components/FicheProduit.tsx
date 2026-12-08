@@ -15,6 +15,7 @@ import { useDonneesLocales } from "@/lib/hooks";
 import { useEntreeAnimee } from "@/lib/entree";
 import type { Produit } from "@/lib/types";
 import { ActionsProduit } from "./ActionsProduit";
+import { BoutonPeremption } from "./BoutonPeremption";
 import { Additifs } from "./Additifs";
 import { Alternatives } from "./Alternatives";
 import { BarresNutrition } from "./BarresNutrition";
@@ -69,8 +70,9 @@ export function FicheProduit({ produit, depuisCache }: { produit: Produit; depui
         </div>
       )}
       <p className="mt-4 text-[1.05rem] font-medium leading-snug">{beaute ? resumerCosmetique(produit.ingredients) : resumerProduit(produit)}</p>
-      <div className="mt-4">
+      <div className="mt-4 space-y-2">
         <ActionsProduit produit={produit} />
+        <BoutonPeremption produit={produit} />
       </div>
       {comparaison.length >= 2 && comparaison.includes(produit.code) && (
         <Link href="/comparer" className="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-[18px] bg-accent-doux text-sm font-semibold text-accent">
