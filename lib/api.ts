@@ -11,23 +11,8 @@ export type EtatChargement =
   | { etat: "hors-ligne"; code: string }
   | { etat: "indisponible"; code: string; message: string };
 
-declare global {
-  interface Window {
-    __prechargement?: { code: string; reponse: Promise<ReponseProduit> };
-  }
-}
-
-/** Utilise la requête lancée en avance par la page (si elle concerne ce code), sinon interroge le serveur. */
+/** Interroge notre serveur (qui interroge Open Food Facts, avec cache). */
 async function lireReponse(code: string): Promise<ReponseProduit> {
-  const pre = typeof window !== "undefined" ? window.__prechargement : undefined;
-  if (pre?.code === code) {
-    window.__prechargement = undefined;
-    try {
-      return await pre.reponse;
-    } catch {
-      /* on retente normalement ci-dessous */
-    }
-  }
   const rep = await fetch(`/api/produit/${code}`, { signal: AbortSignal.timeout(12000) });
   return (await rep.json()) as ReponseProduit;
 }
@@ -53,6 +38,13 @@ export async function chargerProduit(code: string): Promise<EtatChargement> {
     : { etat: "indisponible", code, message: "Impossible de joindre le serveur." };
 }
 
+/** Le serveur est momentanément limité ; `reessayerDansS` dit quand réessayer, s'il le sait. */
+export class IndisponibleTemporairement extends Error {
+  constructor(public readonly reessayerDansS: number | null) {
+    super("indisponible");
+  }
+}
+
 export async function chargerAlternatives(p: Produit): Promise<Candidat[]> {
   const params = new URLSearchParams({
     code: p.code,
@@ -61,7 +53,10 @@ export async function chargerAlternatives(p: Produit): Promise<Candidat[]> {
     nova: p.nova ? String(p.nova) : "",
   });
   const rep = await fetch(`/api/alternatives?${params}`);
-  if (!rep.ok) throw new Error("alternatives indisponibles");
+  if (!rep.ok) {
+    const corps = (await rep.json().catch(() => null)) as { reessayerDansS?: number | null } | null;
+    throw new IndisponibleTemporairement(corps?.reessayerDansS ?? null);
+  }
   return ((await rep.json()) as { candidats: Candidat[] }).candidats;
 }
 

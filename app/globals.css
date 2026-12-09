@@ -142,3 +142,24 @@ body {
   -webkit-backdrop-filter: saturate(170%) blur(28px);
   border: 1px solid var(--bordure);
 }
+
+/* Lueur aurore à la détection d'un code (CSS pur, sans bibliothèque d'animation) */
+@keyframes lueur-detection {
+  0% { opacity: 0; transform: scale(0.9); }
+  40% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(1.1); }
+}
+.lueur-detection {
+  background: radial-gradient(closest-side, rgba(79, 209, 197, 0.55), rgba(35, 160, 106, 0.25), transparent);
+  opacity: 0;
+  animation: lueur-detection 0.9s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lueur-detection { animation-duration: 0.01ms; }
+}
+
+/* Sur l'écran de scan, le pied de page est caché derrière la caméra : on ne l'affiche pas
+   (la page ne défile plus et le navigateur a moins à peindre). */
+body:has(.ecran-scan) > footer {
+  display: none;
+}

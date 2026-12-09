@@ -5,7 +5,12 @@
  */
 import { LazyMotion, MotionConfig } from "motion/react";
 
-const fonctions = () => import("motion/react").then((m) => m.domMax);
+/** Les fonctions d'animation se chargent quand le navigateur est inactif, après le premier affichage. */
+const fonctions = () =>
+  new Promise<void>((ok) => {
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) requestIdleCallback(() => ok(), { timeout: 2500 });
+    else setTimeout(ok, 300);
+  }).then(() => import("motion/react").then((m) => m.domMax));
 
 export function FournisseurMouvement({ children }: { children: React.ReactNode }) {
   return (

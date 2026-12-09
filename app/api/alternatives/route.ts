@@ -7,14 +7,16 @@
 import { cacheLife } from "next/cache";
 import { categoriesARechercher, filtrerMeilleurs } from "@/lib/alternatives";
 import { formatCodeAccepte } from "@/lib/codebarre";
-import { chercherCategorieOff, lireNova, lireNutriScore } from "@/lib/off";
+import { chercherCategorieOff, ErreurOff, lireNova, lireNutriScore } from "@/lib/off";
 import type { Candidat } from "@/lib/types";
 
 const NOTES = ["a", "b", "c", "d", "e"];
 
 async function categorieEnCache(categorie: string, notesAdmises: string[]): Promise<Candidat[]> {
   "use cache";
-  cacheLife({ stale: 3600, revalidate: 86400, expire: 7 * 86400 });
+  // Les produits d'une catégorie changent lentement : on garde longtemps une copie,
+  // ce qui économise les recherches auprès d'Open Food Facts.
+  cacheLife({ stale: 86400, revalidate: 3 * 86400, expire: 30 * 86400 });
   return chercherCategorieOff(categorie, notesAdmises, 100);
 }
 
@@ -42,9 +44,13 @@ export async function GET(req: Request) {
     }
     return Response.json(
       { candidats: meilleurs.slice(0, 30) },
-      { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" } },
+      { headers: { "Cache-Control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=2592000" } },
     );
-  } catch {
-    return Response.json({ candidats: [], erreur: "Recherche indisponible" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  } catch (e) {
+    const apres = e instanceof ErreurOff ? e.reessayerDansS : undefined;
+    return Response.json(
+      { candidats: [], erreur: "Recherche indisponible", reessayerDansS: apres ?? null },
+      { status: 503, headers: { "Cache-Control": "no-store", ...(apres ? { "Retry-After": String(apres) } : {}) } },
+    );
   }
 }

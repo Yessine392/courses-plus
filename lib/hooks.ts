@@ -3,6 +3,7 @@
  * Petits hooks partagés : critères, connexion réseau, données locales.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { jourLocal } from "./peremption";
 import { chargerCriteres, CRITERES_PAR_DEFAUT, type Criteres } from "./preferences";
 
 /* Critères (localStorage) ------------------------------------------ */
@@ -60,4 +61,13 @@ export function useDonneesLocales<T>(lire: () => Promise<T>, initial: T): { donn
     return () => window.removeEventListener("coursesplus:donnees", recharger);
   }, [recharger]);
   return etat;
+}
+
+/* Date du jour ------------------------------------------------------- */
+
+const sansAbonnement = () => () => {};
+
+/** Jour local (AAAA-MM-JJ) dans le navigateur ; `null` pendant la préparation de la page sur le serveur. */
+export function useAujourdhui(): string | null {
+  return useSyncExternalStore(sansAbonnement, () => jourLocal(), () => null);
 }

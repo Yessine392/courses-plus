@@ -35,6 +35,7 @@ export function calculerNiveau(nutriment: NutrimentRepere, valeur: number, boiss
   return "moderate";
 }
 
+// i18n : valeurs traduites à l'affichage
 export const LIBELLE_NIVEAU: Record<Niveau, string> = {
   low: "Faible",
   moderate: "Modéré",
@@ -51,6 +52,7 @@ export interface LigneNutrition {
   remplissage: number;
 }
 
+// i18n(libelle) : libellés traduits à l'affichage
 const CORRESPONDANCE: { cle: string; libelle: string; champ: keyof Produit["nutriments"]; repere?: NutrimentRepere; unite: "g" | "kcal" }[] = [
   { cle: "energie", libelle: "Énergie", champ: "energieKcal", unite: "kcal" },
   { cle: "fat", libelle: "Matières grasses", champ: "matieresGrasses", repere: "fat", unite: "g" },
@@ -80,7 +82,7 @@ export function lignesNutrition(p: Pick<Produit, "nutriments" | "niveaux" | "boi
   });
 }
 
-/** Formate un nombre à la française (virgule, 1 décimale au plus). */
-export function formaterNombre(v: number): string {
-  return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: v < 1 ? 2 : 1 }).format(v);
+/** Formate un nombre dans la langue choisie (virgule en français, 1 décimale au plus). */
+export function formaterNombre(v: number, locale = "fr-FR"): string {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: v < 1 ? 2 : 1 }).format(v);
 }

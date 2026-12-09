@@ -23,8 +23,13 @@ export interface Nutriments100g {
   sel?: number;
 }
 
+/** Base d'origine : Open Food Facts (aliment) ou Open Beauty Facts (cosmétique). */
+export type Famille = "aliment" | "beaute";
+
 export interface Produit {
   code: string;
+  /** Absent sur les fiches enregistrées avant la v2 : on considère alors « aliment ». */
+  famille?: Famille;
   nom: string | null;
   marque: string | null;
   quantite: string | null;
@@ -34,6 +39,8 @@ export interface Produit {
   nova: GroupeNova | null;
   greenScore: NoteGreen | null;
   ingredients: string | null;
+  /** Nom et ingrédients saisis dans d'autres langues sur Open Food Facts. */
+  traductions?: Partial<Record<"en" | "ar", { nom?: string; ingredients?: string }>>;
   allergenes: string[]; // ex. "en:milk"
   traces: string[];
   additifs: string[]; // ex. "en:e322"
@@ -82,6 +89,8 @@ export interface Candidat {
 export interface FicheAdditif {
   tag: string; // "en:e322"
   nom: string; // "E322 - Lécithines"
+  /** Nom en anglais / arabe quand la taxonomie le fournit. */
+  nomsTraduits?: { en?: string; ar?: string };
   fonctions: string[]; // en français
   evaluation: {
     risque: "eleve" | "modere" | "aucun" | null;
@@ -90,4 +99,16 @@ export interface FicheAdditif {
     titre: string | null;
     groupes95e: string[]; // groupes dont l'exposition (95e percentile) dépasse la DJA
   } | null;
+}
+
+/** Prix relevé par la communauté (Open Prices). */
+export interface PrixReleve {
+  prix: number;
+  devise: string; // ex. "EUR"
+  date: string; // AAAA-MM-JJ
+  promo: boolean;
+  magasin: string | null;
+  ville: string | null;
+  pays: string | null; // code ISO, ex. "FR"
+  enLigne: boolean;
 }

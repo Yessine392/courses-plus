@@ -9,8 +9,10 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "postinstall": "node scripts/copier-wasm.mjs",
-    "icones": "node scripts/generer-icones.mjs"
+    "postinstall": "node scripts/copier-wasm.mjs && node scripts/generer-sw.mjs",
+    "icones": "node scripts/generer-icones.mjs",
+    "prebuild": "node scripts/generer-sw.mjs",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "barcode-detector": "^3.2.5",
@@ -19,9 +21,11 @@
     "motion": "^15.0.1",
     "next": "16.5.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.7",
     "@types/react": "^19",

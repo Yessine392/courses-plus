@@ -5,7 +5,9 @@
  * en entier par les lecteurs d'écran. Les segments se remplissent en cascade.
  */
 import * as m from "motion/react-m";
+import { useEntreeAnimee } from "@/lib/entree";
 import type { GroupeNova, NoteGreen, NoteNutri } from "@/lib/types";
+import { useT } from "@/lib/langue";
 
 interface Echelon {
   cle: string;
@@ -41,6 +43,7 @@ export const ECHELLE_GREEN: Echelon[] = [
   { cle: "f", libelle: "F", fond: "#b8461b", texte: "#ffffff" },
 ];
 
+// i18n : valeurs traduites à l'affichage
 const DESCRIPTION_NOVA: Record<GroupeNova, string> = {
   1: "aliment brut ou peu transformé",
   2: "ingrédient culinaire transformé",
@@ -63,6 +66,8 @@ function Indicateur({
   compact?: boolean;
   delai?: number;
 }) {
+  const t = useT();
+  const animer = useEntreeAnimee();
   const index = echelle.findIndex((e) => e.cle === valeur);
   const courant = index >= 0 ? echelle[index] : null;
   return (
@@ -73,7 +78,7 @@ function Indicateur({
     >
       <span className="text-[0.7rem] font-semibold uppercase tracking-wide text-doux">{titre}</span>
       <m.span
-        initial={{ scale: 0.6, opacity: 0 }}
+        initial={animer ? { scale: 0.6, opacity: 0 } : false}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: "spring", stiffness: 420, damping: 22, delay: delai }}
         className={`grid place-items-center rounded-2xl font-extrabold leading-none ${compact ? "size-11 text-xl" : "size-14 text-3xl"}`}
@@ -82,19 +87,19 @@ function Indicateur({
         {courant ? courant.libelle : <span className="text-base font-semibold text-doux">?</span>}
       </m.span>
       {/* Échelle : les segments se remplissent jusqu'à la note */}
-      <span aria-hidden className="flex w-full max-w-24 gap-0.5">
+      <span aria-hidden dir="ltr" className="flex w-full max-w-24 gap-0.5">
         {echelle.map((e, i) => (
           <m.span
             key={e.cle}
             className="h-1.5 flex-1 origin-left rounded-full"
             style={{ background: courant && i <= index ? e.fond : "var(--bordure)" }}
-            initial={{ scaleX: 0 }}
+            initial={animer ? { scaleX: 0 } : false}
             animate={{ scaleX: 1 }}
             transition={{ delay: delai + 0.15 + i * 0.05, duration: 0.25 }}
           />
         ))}
       </span>
-      {!courant && <span className="text-[0.7rem] text-doux">Non calculé</span>}
+      {!courant && <span className="text-[0.7rem] text-doux">{t("Non calculé")}</span>}
     </div>
   );
 }
@@ -110,31 +115,32 @@ export function TroisNotes({
   green: NoteGreen | null;
   compact?: boolean;
 }) {
+  const t = useT();
   const lettreGreen = green === "a-plus" ? "A+" : green?.toUpperCase();
   return (
     <div className="flex gap-2">
       <Indicateur
-        titre="Nutri-Score"
+        titre={t("Nutri-Score")}
         echelle={ECHELLE_NUTRI}
         valeur={nutri}
         compact={compact}
-        description={nutri ? `Nutri-Score ${nutri.toUpperCase()}, sur une échelle de A (meilleur) à E` : "Nutri-Score non calculé"}
+        description={nutri ? t("Nutri-Score {note}, sur une échelle de A (meilleur) à E", { note: nutri.toUpperCase() }) : t("Nutri-Score non calculé")}
       />
       <Indicateur
-        titre="NOVA"
+        titre={t("NOVA")}
         echelle={ECHELLE_NOVA}
         valeur={nova ? String(nova) : null}
         compact={compact}
         delai={0.08}
-        description={nova ? `Groupe NOVA ${nova} sur 4 : ${DESCRIPTION_NOVA[nova]}` : "Degré de transformation NOVA inconnu"}
+        description={nova ? t("Groupe NOVA {n} sur 4 : {description}", { n: nova, description: t(DESCRIPTION_NOVA[nova]) }) : t("Degré de transformation NOVA inconnu")}
       />
       <Indicateur
-        titre="Green-Score"
+        titre={t("Green-Score")}
         echelle={ECHELLE_GREEN}
         valeur={green}
         compact={compact}
         delai={0.16}
-        description={green ? `Green-Score ${lettreGreen}, impact environnemental, de A+ (meilleur) à F` : "Green-Score non calculé"}
+        description={green ? t("Green-Score {note}, impact environnemental, de A+ (meilleur) à F", { note: lettreGreen ?? "" }) : t("Green-Score non calculé")}
       />
     </div>
   );
@@ -142,27 +148,31 @@ export function TroisNotes({
 
 /** Pastille compacte (listes, alternatives, comparaison). */
 export function PastilleNutri({ note }: { note: NoteNutri | null | undefined }) {
+  const t = useT();
   const e = ECHELLE_NUTRI.find((x) => x.cle === note);
   return (
     <span
+      dir="ltr"
       className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold"
       style={e ? { background: e.fond, color: e.texte } : { background: "var(--bordure)" }}
-      aria-label={e ? `Nutri-Score ${e.libelle}` : "Nutri-Score inconnu"}
+      aria-label={e ? `Nutri-Score ${e.libelle}` : t("Nutri-Score inconnu")}
     >
-      <span aria-hidden className="font-semibold">Nutri</span> {e ? e.libelle : "?"}
+      <span aria-hidden className="font-semibold">{t("Nutri")}</span> {e ? e.libelle : "?"}
     </span>
   );
 }
 
 export function PastilleNova({ nova }: { nova: GroupeNova | null | undefined }) {
+  const t = useT();
   const e = ECHELLE_NOVA.find((x) => x.cle === String(nova));
   return (
     <span
+      dir="ltr"
       className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold"
       style={e ? { background: e.fond, color: e.texte } : { background: "var(--bordure)" }}
-      aria-label={e ? `NOVA ${e.libelle}` : "NOVA inconnu"}
+      aria-label={e ? `NOVA ${e.libelle}` : t("NOVA inconnu")}
     >
-      <span aria-hidden className="font-semibold">NOVA</span> {e ? e.libelle : "?"}
+      <span aria-hidden className="font-semibold">{t("NOVA")}</span> {e ? e.libelle : "?"}
     </span>
   );
 }

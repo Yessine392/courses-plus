@@ -3,7 +3,7 @@
  *
  * Documentation vérifiée : https://openfoodfacts.github.io/openfoodfacts-server/api/
  * - Lecture produit : API v3  → /api/v3/product/{code}
- * - Recherche       : API v2  → /api/v2/search (la v3 n'a pas de recherche)
+ * - Recherche       : Search-a-licious → search.openfoodfacts.org/search
  * - Taxonomies      : API v2  → /api/v2/taxonomy
  * Limites : 15 lectures/min/IP, 10 recherches/min/IP (+ limite globale → 503).
  *
@@ -19,11 +19,41 @@ import type {
   NoteGreen,
   NoteNutri,
   Produit,
+  PrixReleve,
   StatutAnalyse,
 } from "./types";
+import { Limiteur, obtenirCreneau, TropDAppels } from "./limiteur";
 
 /** Adresse de l'API (modifiable pour les tests locaux, ex. un faux serveur). */
 export const OFF_BASE = process.env.OFF_BASE_URL ?? "https://world.openfoodfacts.org";
+/** Open Beauty Facts (cosmétiques) : même logiciel, même API. */
+export const OBF_BASE = process.env.OBF_BASE_URL ?? "https://world.openbeautyfacts.org";
+
+/** Champs demandés pour un cosmétique (pas de Nutri-Score ni de nutrition). */
+export const CHAMPS_BEAUTE = [
+  "code",
+  "product_name",
+  "product_name_fr",
+  "generic_name_fr",
+  "brands",
+  "quantity",
+  "image_front_url",
+  "image_front_small_url",
+  "ingredients_text_fr",
+  "ingredients_text",
+  // Versions traduites par la communauté, affichées si l'appli est en anglais ou en arabe.
+  "product_name_en",
+  "product_name_ar",
+  "ingredients_text_en",
+  "ingredients_text_ar",
+  "ingredients_analysis_tags",
+  "labels_tags",
+  "origins",
+  "manufacturing_places",
+  "categories_tags",
+  "categories_hierarchy",
+  "last_modified_t",
+].join(",");
 
 /** Champs demandés pour une fiche produit (noms vérifiés dans la doc et sur une réponse réelle). */
 export const CHAMPS_PRODUIT = [
@@ -41,6 +71,11 @@ export const CHAMPS_PRODUIT = [
   "ecoscore_grade", // ancien nom, encore renvoyé par l'API
   "ingredients_text_fr",
   "ingredients_text",
+  // Versions traduites par la communauté, affichées si l'appli est en anglais ou en arabe.
+  "product_name_en",
+  "product_name_ar",
+  "ingredients_text_en",
+  "ingredients_text_ar",
   "ingredients_analysis_tags",
   "additives_tags",
   "allergens_tags",
@@ -147,6 +182,17 @@ function lireNiveaux(v: unknown): Produit["niveaux"] {
 }
 
 /** Transforme une fiche OFF brute en `Produit` compact. */
+/** Nom et ingrédients saisis en anglais ou en arabe sur Open Food Facts (s'il y en a). */
+export function lireTraductions(brut: Brut): Produit["traductions"] {
+  const r: NonNullable<Produit["traductions"]> = {};
+  for (const l of ["en", "ar"] as const) {
+    const nom = texte(brut[`product_name_${l}`]);
+    const ingredients = texte(brut[`ingredients_text_${l}`]);
+    if (nom || ingredients) r[l] = { ...(nom && { nom }), ...(ingredients && { ingredients }) };
+  }
+  return Object.keys(r).length ? r : undefined;
+}
+
 export function normaliserProduit(brut: Brut, code: string, maintenant = new Date()): Produit {
   const n = (brut.nutriments ?? {}) as Brut;
   const categories = tableau(brut.categories_hierarchy).length
@@ -156,6 +202,7 @@ export function normaliserProduit(brut: Brut, code: string, maintenant = new Dat
   const boisson = categories.includes("en:beverages");
   return {
     code: texte(brut.code) ?? code,
+    famille: "aliment",
     nom: texte(brut.product_name_fr) ?? texte(brut.product_name) ?? texte(brut.generic_name_fr),
     marque: texte(brut.brands)?.split(",")[0].trim() ?? null,
     quantite: texte(brut.quantity),
@@ -165,6 +212,7 @@ export function normaliserProduit(brut: Brut, code: string, maintenant = new Dat
     nova: lireNova(brut.nova_group),
     greenScore: lireGreenScore(brut.environmental_score_grade) ?? lireGreenScore(brut.ecoscore_grade),
     ingredients: texte(brut.ingredients_text_fr) ?? texte(brut.ingredients_text),
+    traductions: lireTraductions(brut),
     allergenes: tableau(brut.allergens_tags),
     traces: tableau(brut.traces_tags),
     additifs: tableau(brut.additives_tags),
@@ -220,6 +268,7 @@ export function normaliserCandidat(brut: Brut): Candidat | null {
 }
 
 /** Fonctions des additifs (taxonomie OFF `additives_classes`) en français. */
+// i18n : valeurs traduites à l'affichage
 export const FONCTIONS_ADDITIFS: Record<string, string> = {
   "en:acid": "acidifiant",
   "en:acidity-regulator": "correcteur d'acidité",
@@ -251,6 +300,7 @@ export const FONCTIONS_ADDITIFS: Record<string, string> = {
   "en:coagulant": "coagulant",
 };
 
+// i18n : valeurs traduites à l'affichage
 const GROUPES_POPULATION: Record<string, string> = {
   "en:infants": "nourrissons",
   "en:toddlers": "jeunes enfants",
@@ -283,6 +333,10 @@ export function normaliserAdditif(tag: string, entree: Brut | undefined): FicheA
   return {
     tag,
     nom: prop(entree, "name") ?? code,
+    nomsTraduits: {
+      en: texte((entree.name as Record<string, string> | undefined)?.en) ?? undefined,
+      ar: texte((entree.name as Record<string, string> | undefined)?.ar) ?? undefined,
+    },
     fonctions: liste(prop(entree, "additives_classes")).map((c) => FONCTIONS_ADDITIFS[c] ?? c.replace(/^en:/, "")),
     evaluation: aEvaluation
       ? {
@@ -306,6 +360,8 @@ export class ErreurOff extends Error {
   constructor(
     message: string,
     public temporaire: boolean,
+    /** Secondes conseillées avant un nouvel essai (limite d'appels atteinte). */
+    public reessayerDansS?: number,
   ) {
     super(message);
   }
@@ -324,10 +380,29 @@ async function attendreCreneau() {
   if (attente > 0) await new Promise((r) => setTimeout(r, attente));
 }
 
-async function appelerOff(url: string, delaiMs = 8000): Promise<Response> {
-  await attendreCreneau();
+/** Un limiteur par type d'appel, avec une marge sous les limites d'OFF (15 et 10 par minute). */
+const LIMITES = {
+  produit: new Limiteur(13),
+  beaute: new Limiteur(13),
+  recherche: new Limiteur(8),
+  taxonomie: new Limiteur(20),
+  prix: new Limiteur(20),
+};
+type TypeAppel = keyof typeof LIMITES;
+
+async function appelerOff(url: string, type: TypeAppel, delaiMs = 8000): Promise<Response> {
+  const limiteur = LIMITES[type];
   try {
-    return await fetch(url, {
+    // On accepte de patienter un peu (quelqu'un attend la réponse), pas indéfiniment.
+    await obtenirCreneau(limiteur, type === "recherche" ? 2000 : 3000);
+  } catch (e) {
+    if (e instanceof TropDAppels) throw new ErreurOff(e.message, true, e.reessayerDansS);
+    throw e;
+  }
+  await attendreCreneau();
+  let rep: Response;
+  try {
+    rep = await fetch(url, {
       headers: { "User-Agent": userAgent(), Accept: "application/json" },
       signal: AbortSignal.timeout(delaiMs),
       // Pas d'option `cache` ici : le cache est géré par « use cache » dans les routes et par le CDN.
@@ -336,12 +411,32 @@ async function appelerOff(url: string, delaiMs = 8000): Promise<Response> {
     console.error("[off] appel impossible :", (e as Error)?.message);
     throw new ErreurOff("Open Food Facts ne répond pas pour le moment.", true);
   }
+  if (rep.status === 429 || rep.status === 503) {
+    // OFF demande de ralentir : on arrête d'appeler pendant une minute.
+    limiteur.suspendre(60_000);
+    throw new ErreurOff("Open Food Facts est très sollicité, réessayez dans un instant.", true, 60);
+  }
+  return rep;
 }
 
-/** Lit un produit. Renvoie `null` si le produit n'existe pas dans la base. */
+/** Lit un produit. Renvoie `null` si le produit n'existe ni dans Open Food Facts, ni dans Open Beauty Facts. */
 export async function lireProduitOff(code: string): Promise<Produit | null> {
-  const url = `${OFF_BASE}/api/v3/product/${encodeURIComponent(code)}?fields=${CHAMPS_PRODUIT}&lc=fr&cc=fr`;
-  const rep = await appelerOff(url);
+  const aliment = await lireDansBase(code, "produit");
+  if (aliment) return aliment;
+  // Code inconnu en alimentaire : c'est peut-être un cosmétique.
+  try {
+    return await lireDansBase(code, "beaute");
+  } catch {
+    return null; // Open Beauty Facts indisponible : on reste sur « inconnu »
+  }
+}
+
+async function lireDansBase(code: string, base: "produit" | "beaute"): Promise<Produit | null> {
+  const url =
+    base === "produit"
+      ? `${OFF_BASE}/api/v3/product/${encodeURIComponent(code)}?fields=${CHAMPS_PRODUIT}&lc=fr&cc=fr`
+      : `${OBF_BASE}/api/v3/product/${encodeURIComponent(code)}?fields=${CHAMPS_BEAUTE}&lc=fr&cc=fr`;
+  const rep = await appelerOff(url, base);
   if (rep.status === 404) return null;
   if (rep.status === 429 || rep.status >= 500) {
     throw new ErreurOff("Open Food Facts est très sollicité, réessayez dans un instant.", true);
@@ -350,7 +445,8 @@ export async function lireProduitOff(code: string): Promise<Produit | null> {
   if (!json) throw new ErreurOff("Réponse illisible d'Open Food Facts.", true);
   const resultat = (json.result as Brut | undefined)?.id;
   if (json.status === "failure" || resultat === "product_not_found" || !json.product) return null;
-  return normaliserProduit(json.product as Brut, code);
+  const produit = normaliserProduit(json.product as Brut, code);
+  return base === "beaute" ? { ...produit, famille: "beaute" } : produit;
 }
 
 /**
@@ -373,7 +469,7 @@ export async function chercherCategorieOff(categorie: string, notesAdmises: stri
     page_size: String(taille),
     sort_by: "-unique_scans_n",
   });
-  const rep = await appelerOff(`${OFF_RECHERCHE}/search?${params}`, 10000);
+  const rep = await appelerOff(`${OFF_RECHERCHE}/search?${params}`, "recherche", 10000);
   if (!rep.ok) throw new ErreurOff("La recherche Open Food Facts est indisponible.", true);
   const json = (await rep.json().catch(() => null)) as { hits?: Brut[]; products?: Brut[] } | null;
   return (json?.hits ?? json?.products ?? []).map(normaliserCandidat).filter((c): c is Candidat => c !== null);
@@ -386,20 +482,58 @@ export async function lireAdditifsOff(tags: string[]): Promise<FicheAdditif[]> {
     tags: tags.join(","),
     fields:
       "name,additives_classes,efsa_evaluation,efsa_evaluation_date,efsa_evaluation_url,efsa_evaluation_overexposure_risk,efsa_evaluation_exposure_95th_greater_than_adi",
-    lc: "fr,en",
+    lc: "fr,en,ar",
   });
-  const rep = await appelerOff(`${OFF_BASE}/api/v2/taxonomy?${params}`);
+  const rep = await appelerOff(`${OFF_BASE}/api/v2/taxonomy?${params}`, "taxonomie");
   if (!rep.ok) throw new ErreurOff("Les fiches additifs sont indisponibles.", true);
   const json = ((await rep.json().catch(() => null)) ?? {}) as Record<string, Brut>;
   return tags.map((t) => normaliserAdditif(t, json[t]));
 }
 
-/** Lien vers la fiche OFF (pour consulter ou compléter). */
-export function lienOff(code: string): string {
-  return `${OFF_BASE}/product/${code}`;
+/** Lien vers la fiche OFF ou OBF (pour consulter ou compléter). */
+export function lienOff(code: string, famille: Produit["famille"] = "aliment"): string {
+  return `${famille === "beaute" ? "https://world.openbeautyfacts.org" : OFF_BASE}/product/${code}`;
 }
 
 /** Lien pour ajouter un produit inconnu sur Open Food Facts. */
 export function lienAjoutOff(code: string): string {
   return `https://fr.openfoodfacts.org/cgi/product.pl?type=add&code=${code}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Open Prices (prix relevés par la communauté)                         */
+/* ------------------------------------------------------------------ */
+
+/** API Open Prices (lecture sans compte). */
+export const PRIX_BASE = process.env.PRIX_BASE_URL ?? "https://prices.openfoodfacts.org";
+
+/** Normalise un relevé Open Prices ; `null` s'il est inutilisable. */
+export function normaliserPrix(brut: Brut): PrixReleve | null {
+  const prix = nombre(brut.price);
+  const devise = texte(brut.currency);
+  const date = texte(brut.date);
+  if (prix === undefined || prix <= 0 || !devise || !date) return null;
+  const lieu = (brut.location ?? {}) as Brut;
+  return {
+    prix,
+    devise,
+    date,
+    promo: brut.price_is_discounted === true,
+    magasin: texte(lieu.osm_brand) ?? texte(lieu.osm_name),
+    ville: texte(lieu.osm_address_city),
+    pays: texte(lieu.osm_address_country_code),
+    enLigne: lieu.type === "ONLINE",
+  };
+}
+
+/** Derniers prix relevés pour un produit (en euros), du plus récent au plus ancien. */
+export async function lirePrixOff(code: string): Promise<PrixReleve[]> {
+  const params = new URLSearchParams({ product_code: code, currency: "EUR", order_by: "-date", size: "50" });
+  const rep = await appelerOff(`${PRIX_BASE}/api/v1/prices?${params}`, "prix");
+  if (!rep.ok) throw new ErreurOff("Open Prices est indisponible pour le moment.", true);
+  const json = (await rep.json().catch(() => null)) as { items?: Brut[] } | null;
+  return (json?.items ?? [])
+    .map(normaliserPrix)
+    .filter((p): p is PrixReleve => p !== null)
+    .sort((a, b) => b.date.localeCompare(a.date));
 }

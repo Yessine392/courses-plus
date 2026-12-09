@@ -13,6 +13,7 @@ export interface Allergene {
   motsCles: string[]; // racines recherchées dans le texte des ingrédients
 }
 
+// i18n(nom) : noms traduits à l'affichage
 export const ALLERGENES: Allergene[] = [
   { tag: "en:gluten", de: "de gluten", nom: "Gluten", article: "du gluten", motsCles: ["gluten", "blé", "ble", "froment", "seigle", "orge", "avoine", "épeautre", "epeautre", "kamut", "malt", "wheat", "barley", "rye", "oat", "spelt"] },
   { tag: "en:milk", de: "de lait", nom: "Lait", article: "du lait", motsCles: ["lait", "lactose", "lactosérum", "lactoserum", "beurre", "crème", "creme", "fromage", "caséin", "casein", "babeurre", "yaourt", "petit-lait", "milk", "lactose", "butter", "cream", "cheese", "whey", "casein"] },
