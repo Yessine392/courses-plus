@@ -9,6 +9,7 @@
  * - Partout (iPhone compris) : rappels à ajouter à l'agenda du téléphone (.ics).
  */
 import { enregistrerReglagesAlertes, lirePlacard, lireReglagesAlertes } from "./db";
+import { tFr, type Traducteur } from "./i18n";
 import { aSignaler, jourLocal, texteAlerte } from "./peremption";
 
 type NavigateurBadge = Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
@@ -19,7 +20,7 @@ type InscriptionPeriodique = ServiceWorkerRegistration & {
 export const notificationsPossibles = () => typeof window !== "undefined" && "Notification" in window && "serviceWorker" in navigator;
 
 /** Vérifie le placard : pastille de l'icône et notification du jour. Renvoie le nombre de produits à finir. */
-export async function verifierPlacard(): Promise<number> {
+export async function verifierPlacard(t: Traducteur = tFr): Promise<number> {
   const [placard, reglages] = await Promise.all([lirePlacard(), lireReglagesAlertes()]);
   const aujourdhui = jourLocal();
   const urgents = aSignaler(placard, aujourdhui, reglages.delai);
@@ -32,7 +33,7 @@ export async function verifierPlacard(): Promise<number> {
     /* pastille non prise en charge */
   }
 
-  const texte = texteAlerte(urgents, aujourdhui);
+  const texte = texteAlerte(urgents, aujourdhui, t);
   if (texte && notificationsPossibles() && Notification.permission === "granted" && reglages.derniereAlerte !== aujourdhui) {
     const inscription = await navigator.serviceWorker.getRegistration();
     if (inscription) {

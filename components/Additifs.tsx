@@ -8,9 +8,11 @@ import { ChevronDown, ExternalLink } from "lucide-react";
 import * as m from "motion/react-m";
 import { AnimatePresence } from "motion/react";
 import { chargerAdditifs } from "@/lib/api";
-import { enumerer } from "@/lib/resume";
+import { enumererListe } from "@/lib/i18n";
 import type { FicheAdditif } from "@/lib/types";
+import { useT } from "@/lib/langue";
 
+// i18n : valeurs traduites à l'affichage
 const TEXTE_RISQUE = {
   eleve: "risque élevé de dépasser la dose journalière admissible pour une partie de la population",
   modere: "risque modéré de dépasser la dose journalière admissible pour une partie de la population",
@@ -18,6 +20,7 @@ const TEXTE_RISQUE = {
 };
 
 export function Additifs({ tags }: { tags: string[] }) {
+  const t = useT();
   const [fiches, setFiches] = useState<FicheAdditif[] | null>(null);
   const [erreur, setErreur] = useState(false);
   const [ouvert, setOuvert] = useState<string | null>(null);
@@ -34,7 +37,7 @@ export function Additifs({ tags }: { tags: string[] }) {
     };
   }, [cle]);
 
-  if (tags.length === 0) return <p className="text-doux">Aucun additif détecté dans la liste des ingrédients.</p>;
+  if (tags.length === 0) return <p className="text-doux">{t("Aucun additif détecté dans la liste des ingrédients.")}</p>;
 
   // Tant que les fiches ne sont pas chargées (ou hors ligne), on affiche les codes.
   const liste: FicheAdditif[] =
@@ -51,11 +54,11 @@ export function Additifs({ tags }: { tags: string[] }) {
                 type="button"
                 aria-expanded={estOuvert}
                 onClick={() => setOuvert(estOuvert ? null : f.tag)}
-                className="flex min-h-12 w-full items-center justify-between gap-3 py-2 text-left"
+                className="flex min-h-12 w-full items-center justify-between gap-3 py-2 text-start"
               >
                 <span>
-                  <span className="font-semibold">{f.nom}</span>
-                  {f.fonctions.length > 0 && <span className="block text-sm text-doux">{enumerer(f.fonctions)}</span>}
+                  <span className="font-semibold">{(t.langue !== "fr" && f.nomsTraduits?.[t.langue]) || f.nom}</span>
+                  {f.fonctions.length > 0 && <span className="block text-sm text-doux">{enumererListe(t, f.fonctions.map((x) => t(x)))}</span>}
                 </span>
                 <ChevronDown aria-hidden className={`size-5 shrink-0 transition-transform ${estOuvert ? "rotate-180" : ""}`} />
               </button>
@@ -69,35 +72,32 @@ export function Additifs({ tags }: { tags: string[] }) {
                   >
                     <div className="space-y-2 pb-3 text-sm leading-relaxed">
                       {f.fonctions.length > 0 && (
-                        <p>
-                          Rôle dans le produit : {enumerer(f.fonctions)}.
-                        </p>
+                        <p>{t("Rôle dans le produit : {liste}.", { liste: enumererListe(t, f.fonctions.map((x) => t(x))) })}</p>
                       )}
                       {f.evaluation ? (
                         <p>
-                          L&apos;Autorité européenne de sécurité des aliments (EFSA) a évalué cet additif
-                          {f.evaluation.date ? ` (${f.evaluation.date.replace(/\//g, "-")})` : ""}.
-                          {f.evaluation.risque && <> D&apos;après la synthèse d&apos;Open Food Facts : {TEXTE_RISQUE[f.evaluation.risque]}.</>}
+                          {t("L'Autorité européenne de sécurité des aliments (EFSA) a évalué cet additif{date}.", {
+                            date: f.evaluation.date ? ` (${f.evaluation.date.replace(/\//g, "-")})` : "",
+                          })}
+                          {f.evaluation.risque && <> {t("D'après la synthèse d'Open Food Facts : {risque}.", { risque: t(TEXTE_RISQUE[f.evaluation.risque]) })}</>}
                           {f.evaluation.groupes95e.length > 0 && (
-                            <> Groupes concernés chez les plus forts consommateurs : {enumerer(f.evaluation.groupes95e)}.</>
+                            <> {t("Groupes concernés chez les plus forts consommateurs : {liste}.", { liste: enumererListe(t, f.evaluation.groupes95e.map((x) => t(x))) })}</>
                           )}
                         </p>
                       ) : (
-                        <p className="text-doux">Open Food Facts ne fournit pas d&apos;évaluation des risques pour cet additif.</p>
+                        <p className="text-doux">{t("Open Food Facts ne fournit pas d'évaluation des risques pour cet additif.")}</p>
                       )}
                       <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-doux">
-                        <span>Source : Open Food Facts</span>
+                        <span>{t("Source : Open Food Facts")}</span>
                         <a
                           className="inline-flex items-center gap-1 underline underline-offset-2"
                           href={`https://world.openfoodfacts.org/facets/additives/${f.tag.replace(/^en:/, "")}`}
                           target="_blank"
                           rel="noreferrer"
-                        >
-                          Fiche OFF <ExternalLink aria-hidden className="size-3" />
+                        >{t("Fiche OFF")}{" "}<ExternalLink aria-hidden className="size-3" />
                         </a>
                         {f.evaluation?.url && (
-                          <a className="inline-flex items-center gap-1 underline underline-offset-2" href={f.evaluation.url} target="_blank" rel="noreferrer">
-                            Avis EFSA <ExternalLink aria-hidden className="size-3" />
+                          <a className="inline-flex items-center gap-1 underline underline-offset-2" href={f.evaluation.url} target="_blank" rel="noreferrer">{t("Avis EFSA")}{" "}<ExternalLink aria-hidden className="size-3" />
                           </a>
                         )}
                       </p>
@@ -109,10 +109,8 @@ export function Additifs({ tags }: { tags: string[] }) {
           );
         })}
       </ul>
-      {erreur && <p className="mt-2 text-xs text-doux">Détails des additifs indisponibles pour le moment (hors ligne ?).</p>}
-      <p className="mt-3 text-xs text-doux">
-        Un additif autorisé en Europe a été jugé sûr aux doses d&apos;usage. Ces informations servent à comprendre, pas à juger.
-      </p>
+      {erreur && <p className="mt-2 text-xs text-doux">{t("Détails des additifs indisponibles pour le moment (hors ligne ?).")}</p>}
+      <p className="mt-3 text-xs text-doux">{t("Un additif autorisé en Europe a été jugé sûr aux doses d'usage. Ces informations servent à comprendre, pas à juger.")}</p>
     </div>
   );
 }

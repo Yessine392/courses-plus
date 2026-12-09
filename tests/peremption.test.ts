@@ -82,7 +82,7 @@ describe("alertes", () => {
 
 describe("fichier agenda (.ics)", () => {
   it("crée un rappel la veille à 18 h, avec une alarme et un texte échappé", () => {
-    const ics = fichierIcs([entree("Crème, fraîche; bio", "2026-12-10")], new Date("2026-12-08T10:00:00Z"));
+    const ics = fichierIcs([entree("Crème, fraîche; bio", "2026-12-10")], undefined, new Date("2026-12-08T10:00:00Z"));
     expect(ics.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
     expect(ics).toContain("DTSTART:20261209T180000");
     expect(ics).toContain("SUMMARY:Finir : Crème\\, fraîche\; bio");

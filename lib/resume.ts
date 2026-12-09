@@ -4,8 +4,10 @@
  * Ton factuel : on décrit, on ne juge pas.
  */
 import { calculerNiveau, type NutrimentRepere } from "./nutrition";
+import { enumererListe, pluriel, tFr, type Traducteur } from "./i18n";
 import type { Produit } from "./types";
 
+// i18n : valeurs traduites à l'affichage
 const TRANSFORMATION: Record<number, string> = {
   1: "Produit brut ou peu transformé",
   2: "Ingrédient culinaire transformé",
@@ -13,6 +15,7 @@ const TRANSFORMATION: Record<number, string> = {
   4: "Produit ultra-transformé",
 };
 
+// i18n : valeurs traduites à l'affichage
 const RICHE_EN: Record<NutrimentRepere, string> = {
   sugars: "sucres",
   salt: "sel",
@@ -35,9 +38,10 @@ export function enumerer(elements: string[]): string {
 
 export function resumerProduit(
   p: Pick<Produit, "nova" | "niveaux" | "nutriments" | "boisson" | "additifs" | "ingredients">,
+  t: Traducteur = tFr,
 ): string {
   const morceaux: string[] = [];
-  if (p.nova) morceaux.push(TRANSFORMATION[p.nova]);
+  if (p.nova) morceaux.push(t(TRANSFORMATION[p.nova]));
 
   // Nutriments « élevés » (graisses saturées omises si les matières grasses le sont déjà).
   const eleves = (["sugars", "salt", "fat", "saturated-fat"] as NutrimentRepere[]).filter((n) => {
@@ -46,15 +50,15 @@ export function resumerProduit(
     return niveau === "high";
   });
   const affiches = eleves.includes("fat") ? eleves.filter((n) => n !== "saturated-fat") : eleves;
-  if (affiches.length) morceaux.push(`riche en ${enumerer(affiches.map((n) => RICHE_EN[n]))}`);
+  if (affiches.length) morceaux.push(t("riche en {liste}", { liste: enumererListe(t, affiches.map((n) => t(RICHE_EN[n]))) }));
 
   // Additifs : seulement si la liste d'ingrédients est connue, sinon on ne peut rien affirmer.
   if (p.ingredients) {
     const n = p.additifs.length;
-    morceaux.push(n === 0 ? "sans additif" : `contient ${n} additif${n > 1 ? "s" : ""}`);
+    morceaux.push(n === 0 ? t("sans additif") : pluriel(t, n, "contient {n} additif", "contient {n} additifs"));
   }
 
-  if (morceaux.length === 0) return "Informations encore incomplètes pour ce produit.";
-  const phrase = morceaux.join(", ");
+  if (morceaux.length === 0) return t("Informations encore incomplètes pour ce produit.");
+  const phrase = morceaux.join(t.langue === "ar" ? "، " : ", ");
   return phrase.charAt(0).toUpperCase() + phrase.slice(1) + ".";
 }

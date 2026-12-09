@@ -8,8 +8,11 @@ import { ajouterArticle, lireListe } from "@/lib/db";
 import { decoderListe, type ArticlePartage } from "@/lib/partage";
 import { EnTetePage } from "./EnTetePage";
 import { classeBoutonPrincipal, classeBoutonSecondaire, EtatMessage } from "./EtatMessage";
+import { useT } from "@/lib/langue";
+import { pluriel } from "@/lib/i18n";
 
 export function ImportListe() {
+  const t = useT();
   const router = useRouter();
   const [articles, setArticles] = useState<ArticlePartage[] | null | "abime">(null);
   const [ajout, setAjout] = useState(false);
@@ -32,26 +35,22 @@ export function ImportListe() {
 
   return (
     <div className="min-h-[100dvh] px-3">
-      <EnTetePage titre="Liste reçue" retour />
+      <EnTetePage titre={t("Liste reçue")} retour />
       {articles === null ? (
         <div aria-busy="true" className="h-40 animate-pulse rounded-[24px] bg-bordure" />
       ) : articles === "abime" || articles.length === 0 ? (
         <EtatMessage
           icone={<Unlink aria-hidden className="size-8" />}
-          titre="Ce lien de liste est incomplet"
+          titre={t("Ce lien de liste est incomplet")}
           actions={
-            <Link href="/liste" className={classeBoutonSecondaire}>
-              Voir ma liste
-            </Link>
+            <Link href="/liste" className={classeBoutonSecondaire}>{t("Voir ma liste")}</Link>
           }
-        >
-          Demandez à la personne de vous renvoyer le lien, ou de vous montrer à nouveau le code QR.
-        </EtatMessage>
+        >{t("Demandez à la personne de vous renvoyer le lien, ou de vous montrer à nouveau le code QR.")}</EtatMessage>
       ) : (
         <>
           <p className="mb-3 px-1 text-doux">
-            {articles.length} article{articles.length > 1 ? "s" : ""} à ajouter à votre liste. Les articles déjà présents ne sont pas
-            ajoutés deux fois.
+            {pluriel(t, articles.length, "{n} article à ajouter à votre liste.", "{n} articles à ajouter à votre liste.")}{" "}
+            {t("Les articles déjà présents ne sont pas ajoutés deux fois.")}
           </p>
           <ul className="mb-4 space-y-1.5">
             {articles.map((a, i) => (
@@ -61,8 +60,7 @@ export function ImportListe() {
             ))}
           </ul>
           <button type="button" className={`${classeBoutonPrincipal} w-full`} onClick={() => void ajouter()} disabled={ajout}>
-            <ListPlus aria-hidden className="size-5" /> Ajouter à ma liste
-          </button>
+            <ListPlus aria-hidden className="size-5" />{" "}{t("Ajouter à ma liste")}</button>
         </>
       )}
     </div>

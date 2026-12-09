@@ -17,10 +17,12 @@ import { classeBoutonPrincipal, classeBoutonSecondaire, EtatMessage } from "./Et
 import { ImageProduit } from "./ImageProduit";
 import { TroisNotes } from "./Notes";
 import { Verdict } from "./Verdict";
+import { useT } from "@/lib/langue";
 
 export type EtatCarte = { etat: "chargement"; code: string } | EtatChargement;
 
 export function CarteResultat({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer: () => void; reessayer: () => void }) {
+  const t = useT();
   const controles = useDragControls();
   const surFinGlisse = (_: unknown, info: PanInfo) => {
     if (info.offset.y > 100 || info.velocity.y > 600) fermer();
@@ -51,8 +53,8 @@ export function CarteResultat({ resultat, fermer, reessayer }: { resultat: EtatC
         <button
           type="button"
           onClick={fermer}
-          className="absolute right-5 top-4 grid size-11 place-items-center rounded-full text-doux hover:bg-bordure"
-          aria-label="Fermer et scanner un autre produit"
+          className="absolute end-5 top-4 grid size-11 place-items-center rounded-full text-doux hover:bg-bordure"
+          aria-label={t("Fermer et scanner un autre produit")}
         >
           <X aria-hidden className="size-5" />
         </button>
@@ -63,12 +65,13 @@ export function CarteResultat({ resultat, fermer, reessayer }: { resultat: EtatC
 }
 
 function Contenu({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer: () => void; reessayer: () => void }) {
+  const t = useT();
   switch (resultat.etat) {
     case "chargement":
       return (
         <div aria-busy="true" className="space-y-3 pt-1">
           <h2 id="titre-carte" className="sr-only">
-            Recherche du produit {resultat.code}
+            {t("Recherche du produit {code}", { code: resultat.code })}
           </h2>
           <div className="flex gap-3">
             <div className="size-20 animate-pulse rounded-2xl bg-bordure" />
@@ -82,28 +85,28 @@ function Contenu({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer:
               <div key={i} className="h-28 flex-1 animate-pulse rounded-[20px] bg-bordure" />
             ))}
           </div>
-          <p className="text-center text-sm text-doux">Code {resultat.code} : recherche dans Open Food Facts…</p>
+          <p className="text-center text-sm text-doux">{t("Code {code} : recherche dans Open Food Facts…", { code: resultat.code })}</p>
         </div>
       );
 
     case "trouve": {
       const p = resultat.produit;
-      const resume = p.famille === "beaute" ? resumerCosmetique(p.ingredients) : resumerProduit(p);
+      const resume = p.famille === "beaute" ? resumerCosmetique(p.ingredients, t) : resumerProduit(p, t);
       return (
         <div className="space-y-3">
-          <div className="flex gap-3 pr-10">
+          <div className="flex gap-3 pe-10">
             <m.div layoutId={`image-${p.code}`}>
-              <ImageProduit src={p.imagePetite ?? p.image} alt={`Photo de ${p.nom ?? "ce produit"}`} taille={80} />
+              <ImageProduit src={p.imagePetite ?? p.image} alt={p.nom ? t("Photo de {nom}", { nom: p.nom }) : t("Photo de ce produit")} taille={80} />
             </m.div>
             <div className="min-w-0 flex-1 pt-0.5">
               <m.h2 id="titre-carte" layoutId={`titre-${p.code}`} className="line-clamp-2 text-lg font-bold leading-tight">
-                {p.nom ?? "Produit sans nom"}
+                {p.nom ?? t("Produit sans nom")}
               </m.h2>
-              <p className="truncate text-sm text-doux">{[p.marque, p.quantite].filter(Boolean).join(" · ") || `Code ${p.code}`}</p>
+              <p className="truncate text-sm text-doux">{[p.marque, p.quantite].filter(Boolean).join(" · ") || t("Code {code}", { code: p.code })}</p>
             </div>
           </div>
           {p.famille === "beaute" ? (
-            <p className="inline-flex rounded-full bg-accent-doux px-3 py-1 text-sm font-semibold text-accent">Cosmétique · Open Beauty Facts</p>
+            <p className="inline-flex rounded-full bg-accent-doux px-3 py-1 text-sm font-semibold text-accent">{t("Cosmétique · Open Beauty Facts")}</p>
           ) : (
             <TroisNotes nutri={p.nutriScore} nova={p.nova} green={p.greenScore} compact />
           )}
@@ -112,19 +115,23 @@ function Contenu({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer:
           <p className="sr-only" aria-live="polite">
             {p.famille === "beaute" ? (
               <>
-                {p.nom ?? "Produit"}. {resume}
+                {p.nom ?? t("Produit")}. {resume}
               </>
             ) : (
               <>
-                {p.nom ?? "Produit"}. Nutri-Score {p.nutriScore?.toUpperCase() ?? "inconnu"}. NOVA {p.nova ?? "inconnu"}. Green-Score{" "}
-                {p.greenScore === "a-plus" ? "A plus" : (p.greenScore?.toUpperCase() ?? "inconnu")}. {resume}
+                {p.nom ?? t("Produit")}.{" "}
+                {t("Nutri-Score {nutri}. NOVA {nova}. Green-Score {green}.", {
+                  nutri: p.nutriScore?.toUpperCase() ?? t("inconnu"),
+                  nova: p.nova ?? t("inconnu"),
+                  green: p.greenScore === "a-plus" ? t("A plus") : (p.greenScore?.toUpperCase() ?? t("inconnu")),
+                })}{" "}
+                {resume}
               </>
             )}
           </p>
           <Verdict produit={p} />
-          {resultat.depuisCache && <p className="text-xs text-doux">Copie enregistrée sur ce téléphone (réseau indisponible).</p>}
-          <Link href={`/produit/${p.code}`} className={`${classeBoutonPrincipal} w-full`}>
-            Voir la fiche complète <ArrowRight aria-hidden className="size-5" />
+          {resultat.depuisCache && <p className="text-xs text-doux">{t("Copie enregistrée sur ce téléphone (réseau indisponible).")}</p>}
+          <Link href={`/produit/${p.code}`} className={`${classeBoutonPrincipal} w-full`}>{t("Voir la fiche complète")}{" "}<ArrowRight aria-hidden className="size-5 rtl:-scale-x-100" />
           </Link>
           <ActionsProduit produit={p} />
           <BoutonPeremption produit={p} />
@@ -136,21 +143,20 @@ function Contenu({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer:
       return (
         <EtatMessage
           icone={<PackageSearch aria-hidden className="size-8" />}
-          titre="Ce produit n'est pas encore dans la base commune"
+          titre={t("Ce produit n'est pas encore dans la base commune")}
           actions={
             <>
-              <a href={lienAjoutOff(resultat.code)} target="_blank" rel="noreferrer" className={classeBoutonPrincipal}>
-                L&apos;ajouter sur Open Food Facts
-              </a>
+              <a href={lienAjoutOff(resultat.code)} target="_blank" rel="noreferrer" className={classeBoutonPrincipal}>{t("L'ajouter sur Open Food Facts")}</a>
               <button type="button" onClick={fermer} className={classeBoutonSecondaire}>
-                <ScanLine aria-hidden className="size-5" /> Scanner un autre produit
-              </button>
+                <ScanLine aria-hidden className="size-5" />{" "}{t("Scanner un autre produit")}</button>
             </>
           }
         >
-          <span id="titre-carte" className="sr-only">Produit inconnu</span>
-          Le code {resultat.code} n&apos;a pas encore de fiche. Open Food Facts est construit par des bénévoles : en ajoutant quelques
-          photos, vous aidez toutes les personnes qui scanneront ce produit après vous.
+          <span id="titre-carte" className="sr-only">{t("Produit inconnu")}</span>
+          {t(
+            "Le code {code} n'a pas encore de fiche. Open Food Facts est construit par des bénévoles : en ajoutant quelques photos, vous aidez toutes les personnes qui scanneront ce produit après vous.",
+            { code: resultat.code },
+          )}
         </EtatMessage>
       );
 
@@ -158,21 +164,19 @@ function Contenu({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer:
       return (
         <EtatMessage
           icone={<CloudOff aria-hidden className="size-8" />}
-          titre="Pas de réseau pour le moment"
+          titre={t("Pas de réseau pour le moment")}
           actions={
             <>
               <button type="button" onClick={reessayer} className={classeBoutonPrincipal}>
-                <RefreshCw aria-hidden className="size-5" /> Réessayer
-              </button>
-              <Link href="/liste" className={classeBoutonSecondaire}>
-                Ouvrir ma liste de courses
-              </Link>
+                <RefreshCw aria-hidden className="size-5" />{" "}{t("Réessayer")}</button>
+              <Link href="/liste" className={classeBoutonSecondaire}>{t("Ouvrir ma liste de courses")}</Link>
             </>
           }
         >
-          <span id="titre-carte" className="sr-only">Hors ligne</span>
-          Le code {resultat.code} n&apos;a jamais été consulté sur ce téléphone. Votre historique, vos favoris et votre liste restent
-          disponibles.
+          <span id="titre-carte" className="sr-only">{t("Hors ligne")}</span>
+          {t("Le code {code} n'a jamais été consulté sur ce téléphone. Votre historique, vos favoris et votre liste restent disponibles.", {
+            code: resultat.code,
+          })}
         </EtatMessage>
       );
 
@@ -180,15 +184,14 @@ function Contenu({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer:
       return (
         <EtatMessage
           icone={<ServerCrash aria-hidden className="size-8" />}
-          titre="Open Food Facts ne répond pas"
+          titre={t("Open Food Facts ne répond pas")}
           actions={
             <button type="button" onClick={reessayer} className={classeBoutonPrincipal}>
-              <RefreshCw aria-hidden className="size-5" /> Réessayer
-            </button>
+              <RefreshCw aria-hidden className="size-5" />{" "}{t("Réessayer")}</button>
           }
         >
-          <span id="titre-carte" className="sr-only">Service indisponible</span>
-          {resultat.message} Ce n&apos;est pas de votre faute : réessayez dans quelques secondes.
+          <span id="titre-carte" className="sr-only">{t("Service indisponible")}</span>
+          {t(resultat.message)} {t("Ce n'est pas de votre faute : réessayez dans quelques secondes.")}
         </EtatMessage>
       );
   }

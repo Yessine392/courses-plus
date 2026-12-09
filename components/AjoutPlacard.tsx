@@ -10,6 +10,7 @@ import { telechargerIcs } from "@/lib/alertes";
 import { ajouterAuPlacard } from "@/lib/db";
 import { ajouterJours, fichierIcs, jourLocal, typeProbable, type EntreePlacard, type TypeDate } from "@/lib/peremption";
 import { classeBoutonPrincipal, classeBoutonSecondaire } from "./EtatMessage";
+import { useT } from "@/lib/langue";
 
 export interface ProduitAPlacer {
   libelle: string;
@@ -18,6 +19,7 @@ export interface ProduitAPlacer {
   categories?: string[];
 }
 
+// i18n(libelle) : libellés traduits à l'affichage
 const RACCOURCIS: { libelle: string; jours: number }[] = [
   { libelle: "Demain", jours: 1 },
   { libelle: "+3 jours", jours: 3 },
@@ -27,10 +29,17 @@ const RACCOURCIS: { libelle: string; jours: number }[] = [
   { libelle: "+6 mois", jours: 182 },
 ];
 
-const dateLongue = (jour: string) =>
-  new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${jour}T12:00:00`));
+const dateLongue = (jour: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${jour}T12:00:00`));
+
+// i18n : valeurs traduites à l'affichage
+const TYPES = [
+  ["dlc", "À consommer jusqu'au", "Frais : viande, laitages…"],
+  ["ddm", "De préférence avant", "Épicerie : pâtes, biscuits…"],
+] as const;
 
 export function AjoutPlacard({ produit, fermer }: { produit?: ProduitAPlacer; fermer: () => void }) {
+  const t = useT();
   const aujourdhui = jourLocal();
   const [libelle, setLibelle] = useState(produit?.libelle ?? "");
   const [type, setType] = useState<TypeDate>(typeProbable(produit?.categories));
@@ -68,9 +77,9 @@ export function AjoutPlacard({ produit, fermer }: { produit?: ProduitAPlacer; fe
         <div className="verre-fort max-h-[85dvh] overflow-y-auto rounded-[28px] p-5 shadow-douce">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 id="titre-placard" className="text-lg font-bold">
-              {ajoute ? "C'est noté" : "Date de péremption"}
+              {ajoute ? t("C'est noté") : t("Date de péremption")}
             </h2>
-            <button type="button" onClick={fermer} className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-bordure" aria-label="Fermer">
+            <button type="button" onClick={fermer} className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-bordure" aria-label={t("Fermer")}>
               <X aria-hidden className="size-5" />
             </button>
           </div>
@@ -80,21 +89,21 @@ export function AjoutPlacard({ produit, fermer }: { produit?: ProduitAPlacer; fe
               <p className="flex items-start gap-2">
                 <Check aria-hidden className="mt-0.5 size-5 shrink-0 text-succes" />
                 <span>
-                  <strong>{ajoute.libelle}</strong> : {ajoute.type === "dlc" ? "à consommer jusqu'au" : "de préférence avant le"} {dateLongue(ajoute.date)}. Courses + vous
-                  préviendra avant, avec des idées pour le finir.
+                  <strong>{ajoute.libelle}</strong>{" "}
+                  {t(ajoute.type === "dlc" ? ": à consommer jusqu'au {date}." : ": de préférence avant le {date}.", {
+                    date: dateLongue(ajoute.date, t.locale),
+                  })}{" "}
+                  {t("Courses + vous préviendra avant, avec des idées pour le finir.")}
                 </span>
               </p>
               <div className="grid gap-2">
-                <button type="button" className={classeBoutonPrincipal} onClick={fermer}>
-                  Continuer
-                </button>
+                <button type="button" className={classeBoutonPrincipal} onClick={fermer}>{t("Continuer")}</button>
                 <button
                   type="button"
                   className={classeBoutonSecondaire}
-                  onClick={() => telechargerIcs(fichierIcs([ajoute]), `rappel-${ajoute.libelle.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30) || "produit"}.ics`)}
+                  onClick={() => telechargerIcs(fichierIcs([ajoute], t), `rappel-${ajoute.libelle.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30) || "produit"}.ics`)}
                 >
-                  <CalendarPlus aria-hidden className="size-5" /> Ajouter un rappel à mon agenda
-                </button>
+                  <CalendarPlus aria-hidden className="size-5" />{" "}{t("Ajouter un rappel à mon agenda")}</button>
               </div>
             </div>
           ) : (
@@ -103,15 +112,13 @@ export function AjoutPlacard({ produit, fermer }: { produit?: ProduitAPlacer; fe
                 <p className="font-semibold">{produit.libelle}</p>
               ) : (
                 <div>
-                  <label htmlFor="placard-nom" className="text-sm text-doux">
-                    Produit
-                  </label>
+                  <label htmlFor="placard-nom" className="text-sm text-doux">{t("Produit")}</label>
                   <input
                     ref={champ}
                     id="placard-nom"
                     value={libelle}
                     onChange={(e) => setLibelle(e.target.value)}
-                    placeholder="Par exemple : restes de lasagnes"
+                    placeholder={t("Par exemple : restes de lasagnes")}
                     className="mt-1 min-h-12 w-full rounded-[18px] border border-bordure bg-surface-pleine px-4 outline-none focus:border-accent"
                     required
                   />
@@ -119,30 +126,23 @@ export function AjoutPlacard({ produit, fermer }: { produit?: ProduitAPlacer; fe
               )}
 
               <fieldset>
-                <legend className="mb-2 text-sm text-doux">Ce qui est écrit sur l&apos;emballage</legend>
+                <legend className="mb-2 text-sm text-doux">{t("Ce qui est écrit sur l'emballage")}</legend>
                 <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      ["dlc", "À consommer jusqu'au", "Frais : viande, laitages…"],
-                      ["ddm", "De préférence avant", "Épicerie : pâtes, biscuits…"],
-                    ] as const
-                  ).map(([valeur, titre, aide]) => (
+                  {TYPES.map(([valeur, titre, aide]) => (
                     <label
                       key={valeur}
                       className={`cursor-pointer rounded-[18px] border p-3 text-sm ${type === valeur ? "border-accent bg-accent-doux" : "border-bordure bg-surface-pleine"}`}
                     >
                       <input type="radio" name="type-date" value={valeur} checked={type === valeur} onChange={() => setType(valeur)} className="sr-only" />
-                      <span className="block font-semibold">{titre}</span>
-                      <span className="text-xs text-doux">{aide}</span>
+                      <span className="block font-semibold">{t(titre)}</span>
+                      <span className="text-xs text-doux">{t(aide)}</span>
                     </label>
                   ))}
                 </div>
               </fieldset>
 
               <div>
-                <label htmlFor="placard-date" className="text-sm text-doux">
-                  Date
-                </label>
+                <label htmlFor="placard-date" className="text-sm text-doux">{t("Date")}</label>
                 <input
                   id="placard-date"
                   type="date"
@@ -152,7 +152,7 @@ export function AjoutPlacard({ produit, fermer }: { produit?: ProduitAPlacer; fe
                   className="mt-1 min-h-12 w-full rounded-[18px] border border-bordure bg-surface-pleine px-4 text-lg font-semibold outline-none focus:border-accent"
                   required
                 />
-                <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Raccourcis de date">
+                <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={t("Raccourcis de date")}>
                   {RACCOURCIS.map((r) => {
                     const valeur = ajouterJours(aujourdhui, r.jours);
                     return (
@@ -163,7 +163,7 @@ export function AjoutPlacard({ produit, fermer }: { produit?: ProduitAPlacer; fe
                         aria-pressed={date === valeur}
                         className={`min-h-10 rounded-full border px-3 text-sm font-medium ${date === valeur ? "border-transparent bg-accent text-white dark:text-[#06222a]" : "border-bordure bg-surface-pleine"}`}
                       >
-                        {r.libelle}
+                        {t(r.libelle)}
                       </button>
                     );
                   })}
@@ -171,9 +171,8 @@ export function AjoutPlacard({ produit, fermer }: { produit?: ProduitAPlacer; fe
               </div>
 
               <button type="submit" className={`${classeBoutonPrincipal} w-full`}>
-                <Check aria-hidden className="size-5" /> Enregistrer
-              </button>
-              <p className="text-xs text-doux">Enregistré uniquement sur ce téléphone.</p>
+                <Check aria-hidden className="size-5" />{" "}{t("Enregistrer")}</button>
+              <p className="text-xs text-doux">{t("Enregistré uniquement sur ce téléphone.")}</p>
             </form>
           )}
         </div>

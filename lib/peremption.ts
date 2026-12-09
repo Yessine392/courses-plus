@@ -7,6 +7,7 @@
  *  - DDM « à consommer de préférence avant » : passé ce jour, le produit
  *    reste en général consommable, il peut perdre en goût ou en texture.
  */
+import { pluriel, tFr, type Traducteur } from "./i18n";
 
 export type TypeDate = "dlc" | "ddm";
 export type EtatPlacard = "actif" | "consomme" | "jete";
@@ -57,25 +58,25 @@ export function urgence(e: Pick<EntreePlacard, "date">, aujourdhui: string, dela
 }
 
 /** Libellé court et humain : « aujourd'hui », « demain », « dans 4 jours », « dépassée depuis 2 jours ». */
-export function libelleEcheance(e: Pick<EntreePlacard, "date">, aujourdhui: string): string {
+export function libelleEcheance(e: Pick<EntreePlacard, "date">, aujourdhui: string, t: Traducteur = tFr): string {
   const n = joursRestants(e.date, aujourdhui);
-  if (n === 0) return "aujourd'hui";
-  if (n === 1) return "demain";
-  if (n > 1) return `dans ${n} jours`;
-  if (n === -1) return "dépassée depuis hier";
-  return `dépassée depuis ${-n} jours`;
+  if (n === 0) return t("aujourd'hui");
+  if (n === 1) return t("demain");
+  if (n > 1) return t("dans {n} jours", { n });
+  if (n === -1) return t("dépassée depuis hier");
+  return t("dépassée depuis {n} jours", { n: -n });
 }
 
 /** Conseil selon le type de date, une fois la date atteinte ou passée. */
-export function conseilDate(e: Pick<EntreePlacard, "date" | "type">, aujourdhui: string): string | null {
+export function conseilDate(e: Pick<EntreePlacard, "date" | "type">, aujourdhui: string, t: Traducteur = tFr): string | null {
   const n = joursRestants(e.date, aujourdhui);
   if (n > 0) return null;
   if (e.type === "dlc") {
-    return n === 0 ? "À consommer aujourd'hui au plus tard." : "Date limite dépassée : ne le consommez pas.";
+    return n === 0 ? t("À consommer aujourd'hui au plus tard.") : t("Date limite dépassée : ne le consommez pas.");
   }
   return n === 0
-    ? "Date de préférence atteinte : le produit reste en général bon."
-    : "Date de préférence passée : souvent encore bon. Vérifiez l'aspect, l'odeur et l'emballage.";
+    ? t("Date de préférence atteinte : le produit reste en général bon.")
+    : t("Date de préférence passée : souvent encore bon. Vérifiez l'aspect, l'odeur et l'emballage.");
 }
 
 /** Produits actifs qui méritent une alerte (dépassés, aujourd'hui ou dans le délai choisi), les plus urgents d'abord. */
@@ -88,16 +89,18 @@ export function trierParDate(entrees: EntreePlacard[]): EntreePlacard[] {
 }
 
 /** Texte de la notification. */
-export function texteAlerte(urgents: EntreePlacard[], aujourdhui: string): { titre: string; corps: string } | null {
+export function texteAlerte(urgents: EntreePlacard[], aujourdhui: string, t: Traducteur = tFr): { titre: string; corps: string } | null {
   if (urgents.length === 0) return null;
   const titre =
-    urgents.length === 1 ? `${urgents[0].libelle} : ${libelleEcheance(urgents[0], aujourdhui)}` : `${urgents.length} produits à finir bientôt`;
+    urgents.length === 1
+      ? `${urgents[0].libelle} : ${libelleEcheance(urgents[0], aujourdhui, t)}`
+      : pluriel(t, urgents.length, "{n} produit à finir bientôt", "{n} produits à finir bientôt");
   const corps =
     urgents.length === 1
-      ? "Ouvrez Courses + pour des idées pour le finir."
+      ? t("Ouvrez Courses + pour des idées pour le finir.")
       : urgents
           .slice(0, 4)
-          .map((e) => `${e.libelle} (${libelleEcheance(e, aujourdhui)})`)
+          .map((e) => `${e.libelle} (${libelleEcheance(e, aujourdhui, t)})`)
           .join(", ") + (urgents.length > 4 ? "…" : "");
   return { titre, corps };
 }
@@ -138,23 +141,28 @@ function plier(ligne: string): string {
  * (heure locale du téléphone), avec une alarme. Fonctionne avec l'agenda
  * de l'iPhone, d'Android et des ordinateurs, sans compte ni serveur.
  */
-export function fichierIcs(entrees: EntreePlacard[], maintenant = new Date()): string {
+export function fichierIcs(entrees: EntreePlacard[], t: Traducteur = tFr, maintenant = new Date()): string {
   const horodatage = maintenant.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const lignes = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Code Commun//Courses +//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
   for (const e of entrees) {
     const veille = ajouterJours(e.date, -1).replace(/-/g, "");
-    const quand = e.type === "dlc" ? "à consommer jusqu'au" : "à consommer de préférence avant le";
+    const date = new Intl.DateTimeFormat(t.locale, { dateStyle: "short" }).format(new Date(`${e.date}T12:00:00`));
+    const description =
+      e.type === "dlc"
+        ? t("{nom}, à consommer jusqu'au {date}. Idées pour le finir dans Courses +.", { nom: e.libelle, date })
+        : t("{nom}, à consommer de préférence avant le {date}. Idées pour le finir dans Courses +.", { nom: e.libelle, date });
+    const resume = t("Finir : {nom}", { nom: e.libelle });
     lignes.push(
       "BEGIN:VEVENT",
       `UID:${e.id}@courses-plus`,
       `DTSTAMP:${horodatage}`,
       `DTSTART:${veille}T180000`,
       "DURATION:PT15M",
-      `SUMMARY:${echapperIcs(`Finir : ${e.libelle}`)}`,
-      `DESCRIPTION:${echapperIcs(`${e.libelle}, ${quand} ${e.date.split("-").reverse().join("/")}. Idées pour le finir dans Courses +.`)}`,
+      `SUMMARY:${echapperIcs(resume)}`,
+      `DESCRIPTION:${echapperIcs(description)}`,
       "BEGIN:VALARM",
       "ACTION:DISPLAY",
-      `DESCRIPTION:${echapperIcs(`Finir : ${e.libelle}`)}`,
+      `DESCRIPTION:${echapperIcs(resume)}`,
       "TRIGGER:PT0M",
       "END:VALARM",
       "END:VEVENT",

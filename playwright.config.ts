@@ -12,7 +12,8 @@ export default defineConfig({
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
-  use: { baseURL: "http://localhost:3100", trace: "off", ...devices["Pixel 7"] },
+  // Téléphone réglé en français : les tests lisent les textes de l'interface (voir e2e/langues.spec.ts pour les autres langues).
+  use: { baseURL: "http://localhost:3100", trace: "off", ...devices["Pixel 7"], locale: "fr-FR" },
   webServer: [
     { command: "node scripts/faux-off.mjs", url: `${FAUX}/search`, reuseExistingServer: !process.env.CI },
     {

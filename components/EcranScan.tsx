@@ -27,6 +27,7 @@ import {
 } from "@/lib/scanner";
 import type { EtatCarte } from "./CarteResultat";
 import { classeBoutonPrincipal, classeBoutonSecondaire } from "./EtatMessage";
+import { useT } from "@/lib/langue";
 
 // La carte résultat et la saisie manuelle ne sont chargées qu'après le premier
 // affichage (ou au premier scan) : l'écran de scan s'affiche plus vite.
@@ -46,6 +47,7 @@ const abonnementVide = () => () => {};
 
 type EtatCamera = "demarrage" | "active" | ErreurCamera;
 
+// i18n(titre,texte) : textes traduits à l'affichage
 const MESSAGES_CAMERA: Record<ErreurCamera, { titre: string; texte: string; Icone: typeof CameraOff }> = {
   refusee: {
     titre: "La caméra n'est pas autorisée",
@@ -75,6 +77,7 @@ const MESSAGES_CAMERA: Record<ErreurCamera, { titre: string; texte: string; Icon
 };
 
 export function EcranScan() {
+  const t = useT();
   const video = useRef<HTMLVideoElement>(null);
   const flux = useRef<MediaStream | null>(null);
   const arretDetection = useRef<(() => void) | null>(null);
@@ -167,23 +170,23 @@ export function EcranScan() {
 
   return (
     <div className="ecran-scan fixed inset-0 z-0 overflow-hidden bg-[#03060c] text-white" onPointerDown={preparerAudio}>
-      <h1 className="sr-only">Scanner un produit</h1>
+      <h1 className="sr-only">{t("Scanner un produit")}</h1>
       <video
         ref={video}
         className="absolute inset-0 size-full object-cover"
         playsInline
         muted
         autoPlay
-        aria-label="Image de la caméra"
+        aria-label={t("Image de la caméra")}
       />
       {/* Voile dégradé pour la lisibilité des contrôles */}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-black/60" />
 
       {/* Barre du haut */}
       <div className="pt-securite absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4">
-        <Link href="/a-propos" className="flex items-center gap-2 rounded-full bg-black/55 px-3 py-2 backdrop-blur-xl" aria-label="Courses +, à propos">
+        <Link href="/a-propos" className="flex items-center gap-2 rounded-full bg-black/55 px-3 py-2 backdrop-blur-xl" aria-label={t("Courses +, à propos")}>
           <span className="aurore grid size-7 place-items-center rounded-lg text-sm font-black">+</span>
-          <span className="font-bold tracking-tight">Courses +</span>
+          <span className="font-bold tracking-tight" dir="ltr">Courses +</span>
           <Info aria-hidden className="size-4 opacity-70" />
         </Link>
         <div className="flex gap-2">
@@ -192,7 +195,7 @@ export function EcranScan() {
               type="button"
               onClick={basculerLampe}
               aria-pressed={lampe.allumee}
-              aria-label={lampe.allumee ? "Éteindre la lampe" : "Allumer la lampe"}
+              aria-label={lampe.allumee ? t("Éteindre la lampe") : t("Allumer la lampe")}
               className="grid size-12 place-items-center rounded-full bg-black/55 backdrop-blur-xl"
             >
               {lampe.allumee ? <FlashlightOff aria-hidden className="size-5" /> : <Flashlight aria-hidden className="size-5" />}
@@ -204,7 +207,7 @@ export function EcranScan() {
               enPause.current = true;
               setSaisie(true);
             }}
-            aria-label="Saisir le code-barres à la main"
+            aria-label={t("Saisir le code-barres à la main")}
             className="grid size-12 place-items-center rounded-full bg-black/55 backdrop-blur-xl"
           >
             <Keyboard aria-hidden className="size-5" />
@@ -229,10 +232,10 @@ export function EcranScan() {
           </div>
           <p className="mt-8 max-w-xs rounded-3xl bg-black/55 px-5 py-3 text-center leading-snug backdrop-blur-xl">
             <span className="font-semibold" aria-live="polite">
-              {camera === "demarrage" ? "Ouverture de la caméra…" : "Placez le code-barres dans le cadre"}
+              {camera === "demarrage" ? t("Ouverture de la caméra…") : t("Placez le code-barres dans le cadre")}
             </span>
             <br />
-            <span className="text-sm text-white/80">Nutri-Score, additifs et allergènes en quelques secondes.</span>
+            <span className="text-sm text-white/80">{t("Nutri-Score, additifs et allergènes en quelques secondes.")}</span>
           </p>
         </div>
       )}
@@ -244,21 +247,19 @@ export function EcranScan() {
             <div className="mb-4 grid size-16 place-items-center rounded-[22px] bg-accent-doux text-accent">
               <erreur.Icone aria-hidden className="size-8" />
             </div>
-            <h2 className="text-lg font-bold">{erreur.titre}</h2>
+            <h2 className="text-lg font-bold">{t(erreur.titre)}</h2>
             {/* Une phrase par paragraphe : plus facile à lire d'un coup d'œil. */}
-            {erreur.texte.split(/(?<=\.) /).map((phrase) => (
+            {t(erreur.texte).split(/(?<=\.) /).map((phrase) => (
               <p key={phrase} className="mt-1.5 text-sm text-doux">
                 {phrase}
               </p>
             ))}
             <div className="mt-6 flex w-full flex-col gap-2">
               <button type="button" className={classeBoutonPrincipal} onClick={() => setSaisie(true)}>
-                <Keyboard aria-hidden className="size-5" /> Saisir le code
-              </button>
+                <Keyboard aria-hidden className="size-5" />{" "}{t("Saisir le code")}</button>
               {camera !== "absente" && (
                 <button type="button" className={classeBoutonSecondaire} onClick={() => void demarrer()}>
-                  <RefreshCw aria-hidden className="size-5" /> Réessayer
-                </button>
+                  <RefreshCw aria-hidden className="size-5" />{" "}{t("Réessayer")}</button>
               )}
             </div>
           </div>

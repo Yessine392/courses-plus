@@ -160,6 +160,33 @@ const ecrireCle = (db, nom, valeur, cle) =>
     t.onerror = () => ko(t.error);
   });
 
+const TEXTES_ALERTE = {
+  fr: {
+    aujourdhui: "aujourd'hui",
+    demain: "demain",
+    dans: (n) => `dans ${n} jours`,
+    depassee: "date dépassée",
+    plusieurs: (n) => `${n} produits à finir bientôt`,
+    ouvrir: "Ouvrez Courses + pour des idées pour le finir.",
+  },
+  en: {
+    aujourdhui: "today",
+    demain: "tomorrow",
+    dans: (n) => `in ${n} days`,
+    depassee: "date passed",
+    plusieurs: (n) => `${n} products to use up soon`,
+    ouvrir: "Open Courses + for ideas to use it up.",
+  },
+  ar: {
+    aujourdhui: "اليوم",
+    demain: "غدًا",
+    dans: (n) => `بعد ${n} أيام`,
+    depassee: "انتهى التاريخ",
+    plusieurs: (n) => `منتجات يجب إنهاؤها قريبًا: ${n}`,
+    ouvrir: "افتح Courses + لأفكار تساعدك على إنهائه.",
+  },
+};
+
 async function alerterPeremption() {
   let db;
   try {
@@ -178,14 +205,16 @@ async function alerterPeremption() {
     else self.navigator.clearAppBadge?.().catch(() => undefined);
   }
   if (urgents.length && reglages.derniereAlerte !== aujourdhui) {
+    // Langue choisie dans l'appli (enregistrée par la page), français par défaut.
+    const txt = TEXTES_ALERTE[(await lireCle(db, "reglages", "langue").catch(() => null)) || "fr"] || TEXTES_ALERTE.fr;
     const echeance = (e) => {
       const n = joursRestants(e.date, aujourdhui);
-      return n === 0 ? "aujourd'hui" : n === 1 ? "demain" : n > 1 ? `dans ${n} jours` : "date dépassée";
+      return n === 0 ? txt.aujourdhui : n === 1 ? txt.demain : n > 1 ? txt.dans(n) : txt.depassee;
     };
-    const titre = urgents.length === 1 ? `${urgents[0].libelle} : ${echeance(urgents[0])}` : `${urgents.length} produits à finir bientôt`;
+    const titre = urgents.length === 1 ? `${urgents[0].libelle} : ${echeance(urgents[0])}` : txt.plusieurs(urgents.length);
     const corps =
       urgents.length === 1
-        ? "Ouvrez Courses + pour des idées pour le finir."
+        ? txt.ouvrir
         : urgents.slice(0, 4).map((e) => `${e.libelle} (${echeance(e)})`).join(", ") + (urgents.length > 4 ? "…" : "");
     await self.registration.showNotification(titre, {
       body: corps,

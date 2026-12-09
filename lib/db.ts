@@ -276,3 +276,9 @@ export async function enregistrerReglagesAlertes(r: ReglagesAlertes) {
   await db.put("reglages", r, "alertes");
   signaler();
 }
+
+/** Langue de l'interface, lue par le service worker pour écrire ses notifications. */
+export async function enregistrerLangue(langue: string) {
+  const db = await base();
+  if ((await db.get("reglages", "langue")) !== langue) await db.put("reglages", langue, "langue");
+}

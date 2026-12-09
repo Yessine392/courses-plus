@@ -10,5 +10,5 @@ export function prixMedian(releves: PrixReleve[]): number | null {
   return base.length % 2 ? base[m] : Math.round(((base[m - 1] + base[m]) / 2) * 100) / 100;
 }
 
-export const formaterPrix = (n: number, devise = "EUR") =>
-  new Intl.NumberFormat("fr-FR", { style: "currency", currency: devise }).format(n);
+export const formaterPrix = (n: number, devise = "EUR", locale = "fr-FR") =>
+  new Intl.NumberFormat(locale, { style: "currency", currency: devise }).format(n);

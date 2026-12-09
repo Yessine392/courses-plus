@@ -8,10 +8,13 @@ import { ExternalLink, Tag } from "lucide-react";
 import { formaterPrix, prixMedian } from "@/lib/prix";
 import type { PrixReleve } from "@/lib/types";
 import { Section } from "./Section";
+import { useT } from "@/lib/langue";
+import { pluriel } from "@/lib/i18n";
 
-const dateCourte = (iso: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(iso));
+const dateCourte = (iso: string, locale: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(iso));
 
 export function PrixCommunaute({ code }: { code: string }) {
+  const t = useT();
   const [prix, setPrix] = useState<PrixReleve[] | null>(null);
   const [erreur, setErreur] = useState(false);
 
@@ -29,31 +32,31 @@ export function PrixCommunaute({ code }: { code: string }) {
   // Pas de bruit si le service ne répond pas ou si personne n'a encore relevé de prix : un simple lien suffit.
   const median = prix ? prixMedian(prix) : null;
   return (
-    <Section titre="Prix relevés" id="titre-prix" icone={<Tag aria-hidden className="size-5 text-accent" />}>
+    <Section titre={t("Prix relevés")} id="titre-prix" icone={<Tag aria-hidden className="size-5 text-accent" />}>
       {!prix && !erreur && <div aria-busy="true" className="h-16 animate-pulse rounded-2xl bg-bordure" />}
       {(erreur || (prix && prix.length === 0)) && (
-        <p className="text-sm text-doux">{erreur ? "Les prix sont indisponibles pour le moment." : "Aucun prix relevé pour ce produit pour l'instant."}</p>
+        <p className="text-sm text-doux">{erreur ? t("Les prix sont indisponibles pour le moment.") : t("Aucun prix relevé pour ce produit pour l'instant.")}</p>
       )}
       {prix && prix.length > 0 && (
         <>
           {median !== null && (
             <p className="mb-3">
-              Prix habituel : <span className="text-lg font-bold">{formaterPrix(median)}</span>
-              <span className="text-sm text-doux"> (médiane de {prix.length} relevé{prix.length > 1 ? "s" : ""})</span>
+              {t("Prix habituel :")} <span className="text-lg font-bold">{formaterPrix(median, "EUR", t.locale)}</span>
+              <span className="text-sm text-doux"> {pluriel(t, prix.length, "(médiane de {n} relevé)", "(médiane de {n} relevés)")}</span>
             </p>
           )}
           <ul className="divide-y divide-bordure text-sm">
             {prix.slice(0, 5).map((p, i) => (
               <li key={i} className="flex items-baseline justify-between gap-3 py-2">
                 <span className="min-w-0">
-                  <span className="block truncate font-medium">{p.enLigne ? "En ligne" : (p.magasin ?? "Magasin non précisé")}</span>
+                  <span className="block truncate font-medium">{p.enLigne ? t("En ligne") : (p.magasin ?? t("Magasin non précisé"))}</span>
                   <span className="text-xs text-doux">
-                    {[p.ville, p.pays && p.pays !== "FR" ? p.pays : null, dateCourte(p.date)].filter(Boolean).join(" · ")}
+                    {[p.ville, p.pays && p.pays !== "FR" ? p.pays : null, dateCourte(p.date, t.locale)].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <span className="shrink-0 font-semibold">
-                  {formaterPrix(p.prix, p.devise)}
-                  {p.promo && <span className="ml-1 rounded-full bg-succes-doux px-2 py-0.5 text-xs text-succes">promo</span>}
+                  {formaterPrix(p.prix, p.devise, t.locale)}
+                  {p.promo && <span className="ms-1 rounded-full bg-succes-doux px-2 py-0.5 text-xs text-succes">{t("promo")}</span>}
                 </span>
               </li>
             ))}
@@ -61,11 +64,11 @@ export function PrixCommunaute({ code }: { code: string }) {
         </>
       )}
       <p className="mt-3 text-xs text-doux">
-        Source :{" "}
+        {t("Source :")}{" "}
         <a className="font-semibold text-accent underline underline-offset-2" href="https://prices.openfoodfacts.org/" target="_blank" rel="noreferrer">
           Open Prices <ExternalLink aria-hidden className="inline size-3" />
         </a>
-        , des prix photographiés en magasin par la communauté. Vous pouvez y ajouter les vôtres.
+        {t(", des prix photographiés en magasin par la communauté. Vous pouvez y ajouter les vôtres.")}
       </p>
     </Section>
   );

@@ -6,6 +6,7 @@
  * (règlement (CE) n° 1223/2009, annexe III). On les cherche dans le texte
  * des ingrédients : c'est une aide, l'étiquette du produit fait foi.
  */
+import { pluriel, tFr, type Traducteur } from "./i18n";
 export const PARFUMS_ALLERGISANTS: { inci: string; nom: string }[] = [
   { inci: "amyl cinnamal", nom: "Amyl cinnamal" },
   { inci: "amylcinnamyl alcohol", nom: "Alcool amylcinnamylique" },
@@ -58,9 +59,9 @@ export function parfumsAllergisants(ingredients: string | null | undefined): { i
 }
 
 /** Phrase de résumé d'un cosmétique (ton factuel, comme pour l'alimentaire). */
-export function resumerCosmetique(ingredients: string | null | undefined): string {
-  if (!ingredients) return "Produit cosmétique. Liste des ingrédients non renseignée.";
+export function resumerCosmetique(ingredients: string | null | undefined, t: Traducteur = tFr): string {
+  if (!ingredients) return t("Produit cosmétique. Liste des ingrédients non renseignée.");
   const n = parfumsAllergisants(ingredients).length;
-  if (n === 0) return "Produit cosmétique, sans parfum allergisant déclaré dans ses ingrédients.";
-  return `Produit cosmétique, contient ${n === 1 ? "1 parfum allergisant déclaré" : `${n} parfums allergisants déclarés`}.`;
+  if (n === 0) return t("Produit cosmétique, sans parfum allergisant déclaré dans ses ingrédients.");
+  return pluriel(t, n, "Produit cosmétique, contient {n} parfum allergisant déclaré.", "Produit cosmétique, contient {n} parfums allergisants déclarés.");
 }

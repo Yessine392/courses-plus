@@ -1,6 +1,7 @@
 /** Libellés français des labels les plus courants (tags Open Food Facts). */
 import { joliTag } from "./allergenes";
 
+// i18n : valeurs traduites à l'affichage
 const LABELS: Record<string, string> = {
   "en:organic": "Bio",
   "en:eu-organic": "Bio européen",

@@ -11,6 +11,7 @@ import { lienAjoutOff } from "@/lib/off";
 import { EnTetePage } from "./EnTetePage";
 import { classeBoutonPrincipal, classeBoutonSecondaire, EtatMessage } from "./EtatMessage";
 import { FicheProduit } from "./FicheProduit";
+import { useT } from "@/lib/langue";
 
 /** /produit?code=… : en ligne, on bascule sur la fiche rendue par le serveur ; hors ligne, on lit l'historique. */
 export function PageProduitHorsLigne() {
@@ -23,6 +24,7 @@ export function PageProduitHorsLigne() {
 }
 
 export function PageProduit({ code, initial }: { code: string; initial?: EtatChargement }) {
+  const t = useT();
   // Fiche déjà rendue par le serveur pour ce code : rien à recharger.
   const initialValide = initial && (initial.etat === "trouve" ? initial.produit.code : initial.code) === code ? initial : null;
   const [etat, setEtat] = useState<EtatChargement | null>(initialValide);
@@ -51,9 +53,9 @@ export function PageProduit({ code, initial }: { code: string; initial?: EtatCha
 
   return (
     <div className="min-h-[100dvh] px-3">
-      <EnTetePage titre="Fiche produit" retour />
+      <EnTetePage titre={t("Fiche produit")} retour />
       {!formatCodeAccepte(code) ? (
-        <EtatMessage icone={<PackageSearch aria-hidden className="size-8" />} titre="Code-barres manquant" actions={<Link href="/" className={classeBoutonPrincipal}>Scanner un produit</Link>} />
+        <EtatMessage icone={<PackageSearch aria-hidden className="size-8" />} titre={t("Code-barres manquant")} actions={<Link href="/" className={classeBoutonPrincipal}>{t("Scanner un produit")}</Link>} />
       ) : !actuel ? (
         <div aria-busy="true" className="min-h-[100dvh] space-y-3">
           <div className="h-72 animate-pulse rounded-[28px] bg-bordure" />
@@ -66,33 +68,28 @@ export function PageProduit({ code, initial }: { code: string; initial?: EtatCha
       ) : actuel.etat === "inconnu" ? (
         <EtatMessage
           icone={<PackageSearch aria-hidden className="size-8" />}
-          titre="Ce produit n'est pas encore dans la base commune"
+          titre={t("Ce produit n'est pas encore dans la base commune")}
           actions={
-            <a href={lienAjoutOff(code)} target="_blank" rel="noreferrer" className={classeBoutonPrincipal}>
-              L&apos;ajouter sur Open Food Facts
-            </a>
+            <a href={lienAjoutOff(code)} target="_blank" rel="noreferrer" className={classeBoutonPrincipal}>{t("L'ajouter sur Open Food Facts")}</a>
           }
         >
-          Le code {code} n&apos;a pas encore de fiche. En ajoutant quelques photos sur Open Food Facts, vous aidez toute la communauté.
+          {t("Le code {code} n'a pas encore de fiche. En ajoutant quelques photos sur Open Food Facts, vous aidez toute la communauté.", { code })}
         </EtatMessage>
       ) : (
         <EtatMessage
           icone={actuel.etat === "hors-ligne" ? <CloudOff aria-hidden className="size-8" /> : <ServerCrash aria-hidden className="size-8" />}
-          titre={actuel.etat === "hors-ligne" ? "Pas de réseau pour le moment" : "Open Food Facts ne répond pas"}
+          titre={actuel.etat === "hors-ligne" ? t("Pas de réseau pour le moment") : t("Open Food Facts ne répond pas")}
           actions={
             <>
               <button type="button" onClick={() => { setEtat(null); setEssai((n) => n + 1); }} className={classeBoutonPrincipal}>
-                <RefreshCw aria-hidden className="size-5" /> Réessayer
-              </button>
-              <Link href="/historique" className={classeBoutonSecondaire}>
-                Voir mon historique
-              </Link>
+                <RefreshCw aria-hidden className="size-5" />{" "}{t("Réessayer")}</button>
+              <Link href="/historique" className={classeBoutonSecondaire}>{t("Voir mon historique")}</Link>
             </>
           }
         >
           {actuel.etat === "hors-ligne"
-            ? "Cette fiche n'a jamais été ouverte sur ce téléphone, elle n'est donc pas disponible hors ligne."
-            : `${actuel.message} Réessayez dans quelques secondes.`}
+            ? t("Cette fiche n'a jamais été ouverte sur ce téléphone, elle n'est donc pas disponible hors ligne.")
+            : `${t(actuel.message)} ${t("Réessayez dans quelques secondes.")}`}
         </EtatMessage>
       )}
     </div>

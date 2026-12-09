@@ -246,6 +246,7 @@ export function normaliserCandidat(brut: Brut): Candidat | null {
 }
 
 /** Fonctions des additifs (taxonomie OFF `additives_classes`) en français. */
+// i18n : valeurs traduites à l'affichage
 export const FONCTIONS_ADDITIFS: Record<string, string> = {
   "en:acid": "acidifiant",
   "en:acidity-regulator": "correcteur d'acidité",
@@ -277,6 +278,7 @@ export const FONCTIONS_ADDITIFS: Record<string, string> = {
   "en:coagulant": "coagulant",
 };
 
+// i18n : valeurs traduites à l'affichage
 const GROUPES_POPULATION: Record<string, string> = {
   "en:infants": "nourrissons",
   "en:toddlers": "jeunes enfants",
@@ -309,6 +311,10 @@ export function normaliserAdditif(tag: string, entree: Brut | undefined): FicheA
   return {
     tag,
     nom: prop(entree, "name") ?? code,
+    nomsTraduits: {
+      en: texte((entree.name as Record<string, string> | undefined)?.en) ?? undefined,
+      ar: texte((entree.name as Record<string, string> | undefined)?.ar) ?? undefined,
+    },
     fonctions: liste(prop(entree, "additives_classes")).map((c) => FONCTIONS_ADDITIFS[c] ?? c.replace(/^en:/, "")),
     evaluation: aEvaluation
       ? {
@@ -454,7 +460,7 @@ export async function lireAdditifsOff(tags: string[]): Promise<FicheAdditif[]> {
     tags: tags.join(","),
     fields:
       "name,additives_classes,efsa_evaluation,efsa_evaluation_date,efsa_evaluation_url,efsa_evaluation_overexposure_risk,efsa_evaluation_exposure_95th_greater_than_adi",
-    lc: "fr,en",
+    lc: "fr,en,ar",
   });
   const rep = await appelerOff(`${OFF_BASE}/api/v2/taxonomy?${params}`, "taxonomie");
   if (!rep.ok) throw new ErreurOff("Les fiches additifs sont indisponibles.", true);

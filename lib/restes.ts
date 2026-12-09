@@ -14,6 +14,7 @@ export interface FamilleRestes {
   conserver?: string; // astuce de conservation
 }
 
+// i18n(nom,idees,conserver) : textes traduits à l'affichage
 export const FAMILLES: FamilleRestes[] = [
   {
     cle: "pain",

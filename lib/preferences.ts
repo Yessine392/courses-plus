@@ -7,6 +7,7 @@
  */
 import { allergeneParTag, nomAllergene } from "./allergenes";
 import { parfumsAllergisants } from "./cosmetiques";
+import { tFr, type Traducteur } from "./i18n";
 import type { Candidat, Produit } from "./types";
 
 export interface Criteres {
@@ -39,6 +40,7 @@ export const CRITERES_PAR_DEFAUT: Criteres = {
 };
 
 /** Additifs proposés dans l'écran « Mes critères » (souvent cités dans le débat public). */
+// i18n(nom) : noms traduits à l'affichage
 export const ADDITIFS_SUGGERES: { tag: string; nom: string }[] = [
   { tag: "en:e250", nom: "E250 Nitrite de sodium" },
   { tag: "en:e252", nom: "E252 Nitrate de potassium" },
@@ -113,11 +115,11 @@ type DonneesAnalysables = Pick<Produit, "allergenes" | "traces" | "additifs" | "
  * - « a-verifier » : rien d'incompatible trouvé, mais des données manquent ;
  * - « compatible » : toutes les vérifications ont pu être faites.
  */
-export function analyserProduit(p: DonneesAnalysables, c: Criteres): Verdict {
+export function analyserProduit(p: DonneesAnalysables, c: Criteres, t: Traducteur = tFr): Verdict {
   if (!aDesCriteres(c)) {
-    return { statut: "sans-criteres", titre: "Aucun critère défini", alertes: [] };
+    return { statut: "sans-criteres", titre: t("Aucun critère défini"), alertes: [] };
   }
-  if (p.famille === "beaute") return analyserCosmetique(p, c);
+  if (p.famille === "beaute") return analyserCosmetique(p, c, t);
   const alertes: Alerte[] = [];
   // Sans liste d'ingrédients, OFF ne peut pas détecter les allergènes de façon fiable.
   const ingredientsConnus = p.ingredients === undefined ? true : Boolean(p.ingredients);
@@ -127,81 +129,83 @@ export function analyserProduit(p: DonneesAnalysables, c: Criteres): Verdict {
   if (c.sansGluten) allergies.add("en:gluten");
   for (const tag of allergies) {
     const a = allergeneParTag(tag);
-    const article = a?.article ?? nomAllergene(tag).toLowerCase();
+    // En français, l'article (« du lait ») ; dans les autres langues, le nom traduit.
+    const nom = t(nomAllergene(tag)).toLocaleLowerCase(t.locale);
+    const article = a?.article ?? `de ${nomAllergene(tag).toLowerCase()}`;
     if (p.allergenes.includes(tag)) {
-      alertes.push({ gravite: "contient", message: `Contient ${article}` });
+      alertes.push({ gravite: "contient", message: t("Contient {article}", { article, nom }) });
     } else if (c.prendreEnCompteTraces && p.traces.includes(tag)) {
-      alertes.push({ gravite: "traces", message: `Peut contenir des traces ${a?.de ?? `de ${nomAllergene(tag).toLowerCase()}`}` });
+      alertes.push({ gravite: "traces", message: t("Peut contenir des traces {de}", { de: a?.de ?? `de ${nomAllergene(tag).toLowerCase()}`, nom }) });
     }
   }
   if (allergies.size > 0 && !ingredientsConnus) {
-    alertes.push({ gravite: "incertain", message: "Liste des ingrédients absente : allergènes impossibles à vérifier" });
+    alertes.push({ gravite: "incertain", message: t("Liste des ingrédients absente : allergènes impossibles à vérifier") });
   }
 
   // 2. Régimes
   if (c.vegan) {
-    if (p.analyse.vegan === "non") alertes.push({ gravite: "contient", message: "Non végan" });
-    else if (p.analyse.vegan === "peut-etre") alertes.push({ gravite: "incertain", message: "Peut-être non végan" });
-    else if (p.analyse.vegan === "inconnu") alertes.push({ gravite: "incertain", message: "Statut végan inconnu" });
+    if (p.analyse.vegan === "non") alertes.push({ gravite: "contient", message: t("Non végan") });
+    else if (p.analyse.vegan === "peut-etre") alertes.push({ gravite: "incertain", message: t("Peut-être non végan") });
+    else if (p.analyse.vegan === "inconnu") alertes.push({ gravite: "incertain", message: t("Statut végan inconnu") });
   } else if (c.vegetarien) {
-    if (p.analyse.vegetarien === "non") alertes.push({ gravite: "contient", message: "Non végétarien" });
-    else if (p.analyse.vegetarien === "peut-etre") alertes.push({ gravite: "incertain", message: "Peut-être non végétarien" });
-    else if (p.analyse.vegetarien === "inconnu") alertes.push({ gravite: "incertain", message: "Statut végétarien inconnu" });
+    if (p.analyse.vegetarien === "non") alertes.push({ gravite: "contient", message: t("Non végétarien") });
+    else if (p.analyse.vegetarien === "peut-etre") alertes.push({ gravite: "incertain", message: t("Peut-être non végétarien") });
+    else if (p.analyse.vegetarien === "inconnu") alertes.push({ gravite: "incertain", message: t("Statut végétarien inconnu") });
   }
   if (c.sansHuileDePalme) {
-    if (p.analyse.huileDePalme === "oui") alertes.push({ gravite: "contient", message: "Contient de l'huile de palme" });
-    else if (p.analyse.huileDePalme === "peut-etre") alertes.push({ gravite: "incertain", message: "Peut contenir de l'huile de palme" });
-    else if (p.analyse.huileDePalme === "inconnu") alertes.push({ gravite: "incertain", message: "Présence d'huile de palme inconnue" });
+    if (p.analyse.huileDePalme === "oui") alertes.push({ gravite: "contient", message: t("Contient de l'huile de palme") });
+    else if (p.analyse.huileDePalme === "peut-etre") alertes.push({ gravite: "incertain", message: t("Peut contenir de l'huile de palme") });
+    else if (p.analyse.huileDePalme === "inconnu") alertes.push({ gravite: "incertain", message: t("Présence d'huile de palme inconnue") });
   }
 
   // 3. Additifs à éviter
   for (const tag of c.additifsEvites) {
     if (p.additifs.includes(tag)) {
-      alertes.push({ gravite: "contient", message: `Contient l'additif ${tag.replace(/^en:/, "").toUpperCase()}` });
+      alertes.push({ gravite: "contient", message: t("Contient l'additif {code}", { code: tag.replace(/^en:/, "").toUpperCase() }) });
     }
   }
 
   // 4. Ultra-transformation
   if (c.eviterUltraTransformes) {
-    if (p.nova === 4) alertes.push({ gravite: "contient", message: "Produit ultra-transformé (NOVA 4)" });
-    else if (p.nova === null) alertes.push({ gravite: "incertain", message: "Degré de transformation inconnu" });
+    if (p.nova === 4) alertes.push({ gravite: "contient", message: t("Produit ultra-transformé (NOVA 4)") });
+    else if (p.nova === null) alertes.push({ gravite: "incertain", message: t("Degré de transformation inconnu") });
   }
 
-  return conclure(alertes);
+  return conclure(alertes, t);
 }
 
 /** Cosmétiques : seuls les critères qui ont un sens pour eux (parfums allergisants, végan). */
-function analyserCosmetique(p: DonneesAnalysables, c: Criteres): Verdict {
+function analyserCosmetique(p: DonneesAnalysables, c: Criteres, t: Traducteur): Verdict {
   const alertes: Alerte[] = [];
   if (c.eviterParfumsAllergisants) {
     if (!p.ingredients) {
-      alertes.push({ gravite: "incertain", message: "Liste des ingrédients absente : parfums impossibles à vérifier" });
+      alertes.push({ gravite: "incertain", message: t("Liste des ingrédients absente : parfums impossibles à vérifier") });
     } else {
       const trouves = parfumsAllergisants(p.ingredients);
-      if (trouves.length === 1) alertes.push({ gravite: "contient", message: `Contient un parfum allergisant (${trouves[0].nom})` });
-      else if (trouves.length > 1) alertes.push({ gravite: "contient", message: `Contient ${trouves.length} parfums allergisants` });
+      if (trouves.length === 1) alertes.push({ gravite: "contient", message: t("Contient un parfum allergisant ({nom})", { nom: trouves[0].nom }) });
+      else if (trouves.length > 1) alertes.push({ gravite: "contient", message: t("Contient {n} parfums allergisants", { n: trouves.length }) });
     }
   }
   if (c.vegan) {
-    if (p.analyse.vegan === "non") alertes.push({ gravite: "contient", message: "Non végan" });
-    else if (p.analyse.vegan !== "oui") alertes.push({ gravite: "incertain", message: "Statut végan inconnu" });
+    if (p.analyse.vegan === "non") alertes.push({ gravite: "contient", message: t("Non végan") });
+    else if (p.analyse.vegan !== "oui") alertes.push({ gravite: "incertain", message: t("Statut végan inconnu") });
   }
   // Critères alimentaires seulement : rien à vérifier sur un cosmétique.
   if (!c.eviterParfumsAllergisants && !c.vegan) {
-    return { statut: "sans-criteres", titre: "Vos critères concernent l'alimentation", alertes: [] };
+    return { statut: "sans-criteres", titre: t("Vos critères concernent l'alimentation"), alertes: [] };
   }
-  return conclure(alertes);
+  return conclure(alertes, t);
 }
 
-function conclure(alertes: Alerte[]): Verdict {
+function conclure(alertes: Alerte[], t: Traducteur): Verdict {
   const bloquantes = alertes.filter((a) => a.gravite !== "incertain");
   if (bloquantes.length > 0) {
-    return { statut: "attention", titre: `Attention : ${premiereMinuscule(bloquantes[0].message)}`, alertes };
+    return { statut: "attention", titre: t("Attention : {message}", { message: premiereMinuscule(bloquantes[0].message) }), alertes };
   }
   if (alertes.length > 0) {
-    return { statut: "a-verifier", titre: "À vérifier sur l'étiquette", alertes };
+    return { statut: "a-verifier", titre: t("À vérifier sur l'étiquette"), alertes };
   }
-  return { statut: "compatible", titre: "Compatible avec vos critères", alertes };
+  return { statut: "compatible", titre: t("Compatible avec vos critères"), alertes };
 }
 
 function premiereMinuscule(s: string) {

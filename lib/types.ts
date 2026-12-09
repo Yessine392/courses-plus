@@ -87,6 +87,8 @@ export interface Candidat {
 export interface FicheAdditif {
   tag: string; // "en:e322"
   nom: string; // "E322 - Lécithines"
+  /** Nom en anglais / arabe quand la taxonomie le fournit. */
+  nomsTraduits?: { en?: string; ar?: string };
   fonctions: string[]; // en français
   evaluation: {
     risque: "eleve" | "modere" | "aucun" | null;

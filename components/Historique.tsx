@@ -10,11 +10,13 @@ import { EnTetePage } from "./EnTetePage";
 import { classeBoutonSecondaire, EtatMessage } from "./EtatMessage";
 import { ImageProduit } from "./ImageProduit";
 import { PastilleNova, PastilleNutri } from "./Notes";
+import { useT } from "@/lib/langue";
 
 /** Recherche insensible à la casse et aux accents. */
 const simplifier = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 export function Historique() {
+  const t = useT();
   const { donnees: entrees, pret } = useDonneesLocales(lireHistorique, [] as EntreeHistorique[]);
   const { donnees: favoris } = useDonneesLocales(lireFavoris, new Set<string>());
   const lireComp = useCallback(async () => lireComparaison(), []);
@@ -33,11 +35,9 @@ export function Historique() {
 
   return (
     <div className="min-h-[100dvh] px-3">
-      <EnTetePage titre="Historique" />
-      <p className="mb-4 px-1 text-[0.95rem] leading-relaxed text-doux">
-        Les produits que vous consultez restent lisibles ici, même sans réseau. Ils ne sont enregistrés que sur ce téléphone.
-      </p>
-      <div role="tablist" aria-label="Filtrer" className="mb-3 grid grid-cols-2 gap-1 rounded-[20px] bg-bordure p-1">
+      <EnTetePage titre={t("Historique")} />
+      <p className="mb-4 px-1 text-[0.95rem] leading-relaxed text-doux">{t("Les produits que vous consultez restent lisibles ici, même sans réseau. Ils ne sont enregistrés que sur ce téléphone.")}</p>
+      <div role="tablist" aria-label={t("Filtrer")} className="mb-3 grid grid-cols-2 gap-1 rounded-[20px] bg-bordure p-1">
         {(["tout", "favoris"] as const).map((o) => (
           <button
             key={o}
@@ -49,57 +49,54 @@ export function Historique() {
             {onglet === o && <m.span layoutId="onglet-historique" className="absolute inset-0 -z-0 rounded-[16px] bg-surface-pleine shadow-douce" />}
             <span className="relative inline-flex items-center gap-1.5">
               {o === "tout" ? <History aria-hidden className="size-4" /> : <Heart aria-hidden className="size-4" />}
-              {o === "tout" ? "Tous les produits" : `Favoris (${favoris.size})`}
+              {o === "tout" ? t("Tous les produits") : t("Favoris ({n})", { n: favoris.size })}
             </span>
           </button>
         ))}
       </div>
       <div className="relative mb-4">
-        <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-doux" />
-        <label htmlFor="recherche" className="sr-only">
-          Rechercher dans l&apos;historique
-        </label>
+        <Search aria-hidden className="pointer-events-none absolute start-4 top-1/2 size-5 -translate-y-1/2 text-doux" />
+        <label htmlFor="recherche" className="sr-only">{t("Rechercher dans l'historique")}</label>
         <input
           id="recherche"
           type="search"
           value={recherche}
           onChange={(e) => setRecherche(e.target.value)}
-          placeholder="Nom, marque ou code"
-          className="min-h-12 w-full rounded-[18px] border border-bordure bg-surface-pleine pl-12 pr-4 outline-none focus:border-accent"
+          placeholder={t("Nom, marque ou code")}
+          className="min-h-12 w-full rounded-[18px] border border-bordure bg-surface-pleine ps-12 pe-4 outline-none focus:border-accent"
         />
       </div>
 
       {comparaison.length >= 2 && (
         <Link href="/comparer" className="aurore mb-4 flex min-h-12 items-center justify-center gap-2 rounded-[18px] font-semibold text-white shadow-douce">
-          <GitCompareArrows aria-hidden className="size-5" /> Comparer {comparaison.length} produits
+          <GitCompareArrows aria-hidden className="size-5" /> {t("Comparer {n} produits", { n: comparaison.length })}
         </Link>
       )}
 
       {pret && entrees.length === 0 ? (
         <EtatMessage
           icone={<History aria-hidden className="size-8" />}
-          titre="Aucun produit scanné pour l'instant"
+          titre={t("Aucun produit scanné pour l'instant")}
           actions={
             <Link href="/" className={classeBoutonSecondaire}>
-              <ScanLine aria-hidden className="size-5" /> Scanner un produit
-            </Link>
+              <ScanLine aria-hidden className="size-5" />{" "}{t("Scanner un produit")}</Link>
           }
         />
       ) : pret && visibles.length === 0 ? (
-        <p className="py-8 text-center text-doux">{onglet === "favoris" && !recherche ? "Aucun favori. Touchez le cœur sur une fiche pour l'ajouter." : "Aucun résultat."}</p>
+        <p className="py-8 text-center text-doux">{onglet === "favoris" && !recherche ? t("Aucun favori. Touchez le cœur sur une fiche pour l'ajouter.") : t("Aucun résultat.")}</p>
       ) : (
         <ul className="space-y-2">
           {visibles.map((e, i) => (
             <m.li key={e.code} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 10) * 0.03 }}>
-              <Link href={`/produit/${e.code}`} className="flex items-center gap-3 rounded-[20px] border border-bordure bg-surface-pleine p-2 pr-3">
+              <Link href={`/produit/${e.code}`} className="flex items-center gap-3 rounded-[20px] border border-bordure bg-surface-pleine p-2 pe-3">
                 <ImageProduit src={e.produit.imagePetite} alt="" taille={56} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
-                    <span className="truncate font-semibold">{e.produit.nom ?? `Produit ${e.code}`}</span>
-                    {favoris.has(e.code) && <Heart aria-label="Favori" className="size-4 shrink-0 fill-current text-alerte" />}
+                    <span className="truncate font-semibold">{e.produit.nom ?? t("Produit {code}", { code: e.code })}</span>
+                    {favoris.has(e.code) && <Heart aria-label={t("Favori")} className="size-4 shrink-0 fill-current text-alerte" />}
                   </span>
                   <span className="block truncate text-sm text-doux">
-                    {e.produit.marque ?? "Marque inconnue"} · {new Intl.DateTimeFormat("fr-FR", { dateStyle: "short" }).format(new Date(e.vuLe))}
+                    {e.produit.marque ?? t("Marque inconnue")} · {new Intl.DateTimeFormat(t.locale, { dateStyle: "short" }).format(new Date(e.vuLe))}
                   </span>
                   <span className="mt-1 flex gap-1.5">
                     <PastilleNutri note={e.produit.nutriScore} />
@@ -117,11 +114,10 @@ export function Historique() {
           type="button"
           className={`${classeBoutonSecondaire} mt-6 w-full text-doux`}
           onClick={() => {
-            if (window.confirm("Effacer tout l'historique de ce téléphone ? Les favoris et la liste sont conservés.")) void effacerHistorique();
+            if (window.confirm(t("Effacer tout l'historique de ce téléphone ? Les favoris et la liste sont conservés."))) void effacerHistorique();
           }}
         >
-          <Trash2 aria-hidden className="size-5" /> Effacer l&apos;historique
-        </button>
+          <Trash2 aria-hidden className="size-5" />{" "}{t("Effacer l'historique")}</button>
       )}
     </div>
   );
