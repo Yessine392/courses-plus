@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { AnimatePresence } from "motion/react";
-import { CameraOff, Flashlight, FlashlightOff, Info, Keyboard, Lock, RefreshCw, VideoOff } from "lucide-react";
+import { CameraOff, Check, Flashlight, FlashlightOff, Info, Keyboard, Lock, RefreshCw, VideoOff } from "lucide-react";
 import { chargerProduit } from "@/lib/api";
 import { ajouterHistorique } from "@/lib/db";
 import { chargerCriteres } from "@/lib/preferences";
@@ -26,14 +26,18 @@ import {
   type ErreurCamera,
 } from "@/lib/scanner";
 import type { EtatCarte } from "./CarteResultat";
+import type { ProduitAPlacer } from "./AjoutPlacard";
 import { classeBoutonPrincipal, classeBoutonSecondaire } from "./EtatMessage";
 import { useT } from "@/lib/langue";
+import { nomDansLaLangue, pluriel } from "@/lib/i18n";
 
 // La carte résultat et la saisie manuelle ne sont chargées qu'après le premier
 // affichage (ou au premier scan) : l'écran de scan s'affiche plus vite.
 const chargerCarte = () => import("./CarteResultat").then((mod) => mod.CarteResultat);
 const chargerSaisie = () => import("./SaisieManuelle").then((mod) => mod.SaisieManuelle);
 const CarteResultat = dynamic(chargerCarte, { ssr: false });
+// Mode « ranger mes courses » : la fenêtre de date s'ouvre directement après chaque scan.
+const AjoutPlacard = dynamic(() => import("./AjoutPlacard").then((mod) => mod.AjoutPlacard), { ssr: false });
 const SaisieManuelle = dynamic(chargerSaisie, { ssr: false });
 
 /** Précharge les panneaux quand le navigateur est inactif. */
@@ -90,10 +94,31 @@ export function EcranScan() {
   const [saisie, setSaisie] = useState(false);
   // Vrai seulement après l'hydratation (évite un écart entre serveur et navigateur).
   const portail = useSyncExternalStore(abonnementVide, () => true, () => false);
+  // /?rangement : on scanne les produits un par un pour noter leur date de péremption.
+  const rangement = useSyncExternalStore(abonnementVide, () => new URLSearchParams(window.location.search).has("rangement"), () => false);
+  const [aPlacer, setAPlacer] = useState<{ produit?: ProduitAPlacer } | null>(null);
+  const [ranges, setRanges] = useState(0);
+  // Lus par la détection sans la redémarrer (la caméra ne doit pas se rouvrir quand la langue arrive).
+  const contexte = useRef({ rangement, t });
+  useEffect(() => {
+    contexte.current = { rangement, t };
+  }, [rangement, t]);
 
   /** Recherche un code et affiche la carte. */
   const rechercher = useCallback(async (code: string) => {
     enPause.current = true;
+    const { rangement, t } = contexte.current;
+    if (rangement) {
+      const r = await chargerProduit(code);
+      if (r.etat === "trouve") {
+        if (!r.depuisCache) void ajouterHistorique(r.produit).catch(() => undefined);
+        const p = r.produit;
+        setAPlacer({ produit: { libelle: nomDansLaLangue(p, t) ?? t("Produit {code}", { code }), code, image: p.imagePetite, categories: p.categories } });
+      } else {
+        setAPlacer({}); // produit inconnu ou hors ligne : on écrit son nom à la main
+      }
+      return;
+    }
     setResultat({ etat: "chargement", code });
     const r = await chargerProduit(code);
     setResultat(r);
@@ -154,6 +179,11 @@ export function EcranScan() {
     };
   }, [demarrer, arreter]);
 
+  const fermerRangement = () => {
+    setAPlacer(null);
+    setTimeout(() => (enPause.current = false), 600);
+  };
+
   const fermerCarte = () => {
     setResultat(null);
     // Petit délai pour ne pas relire aussitôt le même code.
@@ -184,11 +214,18 @@ export function EcranScan() {
 
       {/* Barre du haut */}
       <div className="pt-securite absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4">
-        <Link href="/a-propos" className="flex items-center gap-2 rounded-full bg-black/55 px-3 py-2 backdrop-blur-xl" aria-label={t("Courses +, à propos")}>
-          <span className="aurore grid size-7 place-items-center rounded-lg text-sm font-black">+</span>
-          <span className="font-bold tracking-tight" dir="ltr">Courses +</span>
-          <Info aria-hidden className="size-4 opacity-70" />
-        </Link>
+        {rangement ? (
+          <Link href="/placard" className="aurore flex min-h-11 items-center gap-2 rounded-full px-4 py-2 font-semibold shadow-douce">
+            <Check aria-hidden className="size-5" />
+            {ranges > 0 ? pluriel(t, ranges, "Terminer ({n} rangé)", "Terminer ({n} rangés)") : t("Terminer le rangement")}
+          </Link>
+        ) : (
+          <Link href="/a-propos" className="flex items-center gap-2 rounded-full bg-black/55 px-3 py-2 backdrop-blur-xl" aria-label={t("Courses +, à propos")}>
+            <span className="aurore grid size-7 place-items-center rounded-lg text-sm font-black">+</span>
+            <span className="font-bold tracking-tight" dir="ltr">Courses +</span>
+            <Info aria-hidden className="size-4 opacity-70" />
+          </Link>
+        )}
         <div className="flex gap-2">
           {lampe.dispo && (
             <button
@@ -235,7 +272,11 @@ export function EcranScan() {
               {camera === "demarrage" ? t("Ouverture de la caméra…") : t("Placez le code-barres dans le cadre")}
             </span>
             <br />
-            <span className="text-sm text-white/80">{t("Nutri-Score, additifs et allergènes en quelques secondes.")}</span>
+            <span className="text-sm text-white/80">
+              {rangement
+                ? t("Rangement des courses : scannez chaque produit pour noter sa date de péremption.")
+                : t("Nutri-Score, additifs et allergènes en quelques secondes.")}
+            </span>
           </p>
         </div>
       )}
@@ -284,7 +325,19 @@ export function EcranScan() {
                 />
               )}
             </AnimatePresence>
-      
+
+            <AnimatePresence>
+              {aPlacer && (
+                <AjoutPlacard
+                  key="rangement"
+                  produit={aPlacer.produit}
+                  fermer={fermerRangement}
+                  surAjout={() => setRanges((n) => n + 1)}
+                  rangement
+                />
+              )}
+            </AnimatePresence>
+
             <AnimatePresence>
               {resultat && (
                 <CarteResultat

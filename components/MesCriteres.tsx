@@ -75,7 +75,7 @@ function ChoixLangue() {
         ))}
       </div>
       <p className="mt-3 text-sm text-doux">
-        {t("Les fiches produits (nom, ingrédients) restent dans la langue où la communauté les a saisies, souvent le français.")}
+        {t("Le nom et les ingrédients d'un produit s'affichent dans votre langue quand la communauté Open Food Facts les a traduits, sinon dans leur langue d'origine, souvent le français.")}
       </p>
     </Section>
   );

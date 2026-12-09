@@ -9,8 +9,10 @@ test.describe("téléphone en anglais", () => {
     await expect(page.getByRole("heading", { name: "Ingredients" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Expiry date" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Scan" })).toBeVisible();
-    // Les données de la fiche restent celles d'Open Food Facts.
+    // Les données de la fiche restent celles d'Open Food Facts, en anglais quand la communauté les a traduites.
     await expect(page.getByRole("heading", { name: /Nutella/ }).first()).toBeVisible();
+    await expect(page.getByText(/Sugar, palm oil/)).toBeVisible();
+    await expect(page.locator("mark", { hasText: "HAZELNUTS" })).toBeVisible();
   });
 });
 

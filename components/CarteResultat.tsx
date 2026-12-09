@@ -18,6 +18,7 @@ import { ImageProduit } from "./ImageProduit";
 import { TroisNotes } from "./Notes";
 import { Verdict } from "./Verdict";
 import { useT } from "@/lib/langue";
+import { nomDansLaLangue } from "@/lib/i18n";
 
 export type EtatCarte = { etat: "chargement"; code: string } | EtatChargement;
 
@@ -91,16 +92,17 @@ function Contenu({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer:
 
     case "trouve": {
       const p = resultat.produit;
+      const nom = nomDansLaLangue(p, t);
       const resume = p.famille === "beaute" ? resumerCosmetique(p.ingredients, t) : resumerProduit(p, t);
       return (
         <div className="space-y-3">
           <div className="flex gap-3 pe-10">
             <m.div layoutId={`image-${p.code}`}>
-              <ImageProduit src={p.imagePetite ?? p.image} alt={p.nom ? t("Photo de {nom}", { nom: p.nom }) : t("Photo de ce produit")} taille={80} />
+              <ImageProduit src={p.imagePetite ?? p.image} alt={nom ? t("Photo de {nom}", { nom }) : t("Photo de ce produit")} taille={80} />
             </m.div>
             <div className="min-w-0 flex-1 pt-0.5">
               <m.h2 id="titre-carte" layoutId={`titre-${p.code}`} className="line-clamp-2 text-lg font-bold leading-tight">
-                {p.nom ?? t("Produit sans nom")}
+                {nom ?? t("Produit sans nom")}
               </m.h2>
               <p className="truncate text-sm text-doux">{[p.marque, p.quantite].filter(Boolean).join(" · ") || t("Code {code}", { code: p.code })}</p>
             </div>
@@ -115,11 +117,11 @@ function Contenu({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer:
           <p className="sr-only" aria-live="polite">
             {p.famille === "beaute" ? (
               <>
-                {p.nom ?? t("Produit")}. {resume}
+                {nom ?? t("Produit")}. {resume}
               </>
             ) : (
               <>
-                {p.nom ?? t("Produit")}.{" "}
+                {nom ?? t("Produit")}.{" "}
                 {t("Nutri-Score {nutri}. NOVA {nova}. Green-Score {green}.", {
                   nutri: p.nutriScore?.toUpperCase() ?? t("inconnu"),
                   nova: p.nova ?? t("inconnu"),

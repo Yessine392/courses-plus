@@ -94,3 +94,19 @@ describe("dictionnaires", () => {
     expect(manquants).toEqual([]);
   });
 });
+
+describe("données produit traduites par la communauté", () => {
+  it("lit les noms et ingrédients anglais et arabes, et les affiche selon la langue", async () => {
+    const { lireTraductions } = await import("@/lib/off");
+    const { nomDansLaLangue, ingredientsDansLaLangue } = await import("@/lib/i18n");
+    const traductions = lireTraductions({ product_name_en: "Hazelnut spread", ingredients_text_ar: "سكر، زيت النخيل", product_name_ar: "" });
+    expect(traductions).toEqual({ en: { nom: "Hazelnut spread" }, ar: { ingredients: "سكر، زيت النخيل" } });
+    const p = { nom: "Pâte à tartiner", ingredients: "Sucre, huile de palme", traductions };
+    expect(nomDansLaLangue(p, tEn)).toBe("Hazelnut spread");
+    expect(nomDansLaLangue(p, tAr)).toBe("Pâte à tartiner");
+    expect(nomDansLaLangue(p, tFr)).toBe("Pâte à tartiner");
+    expect(ingredientsDansLaLangue(p, tAr)).toBe("سكر، زيت النخيل");
+    expect(ingredientsDansLaLangue(p, tEn)).toBe("Sucre, huile de palme");
+    expect(lireTraductions({})).toBeUndefined();
+  });
+});

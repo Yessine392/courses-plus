@@ -30,6 +30,8 @@ Données : [Open Food Facts](https://world.openfoodfacts.org) (base sous licence
 - **Dates de péremption (« Placard »)** : après un scan, « Date de péremption » (DLC ou DDM, raccourcis +3 jours, +1 semaine…), ou ajout à la main pour les restes. Produits triés par urgence, conseils différents pour une DLC et une DDM dépassées, idées pour finir chaque produit (choisies sur le téléphone selon sa catégorie ou son nom), bilan anti-gaspi du mois.
 - **Alertes sans serveur** : pastille sur l'icône et notification du jour à l'ouverture de l'appli ; vérification en arrière-plan sur Android quand l'appli est installée (synchronisation périodique du service worker) ; rappels à ajouter à l'agenda (fichier .ics) qui fonctionnent partout, iPhone compris.
 - **Trois langues : français, anglais, arabe** (affichage de droite à gauche). L'appli suit la langue du téléphone ; on peut la changer dans « Mes critères », le choix reste sur le téléphone. Le texte français sert de clé (`t("…")`, `lib/i18n.ts`) ; les dictionnaires `lib/i18n/en.ts` et `lib/i18n/ar.ts` ne sont chargés que si besoin. Un test vérifie que chaque texte du code est traduit. Les fiches Open Food Facts restent dans la langue où elles ont été saisies.
+- **Ranger ses courses** : depuis le Placard, « Ranger mes courses » ouvre le scanner en mode rangement ; après chaque produit, la fenêtre de date s'ouvre directement, puis on scanne le suivant.
+- **Fiches dans votre langue** quand la communauté Open Food Facts a saisi le nom ou les ingrédients en anglais ou en arabe.
 - **Vérification automatique** à chaque pull request : lint, tests unitaires, build, tests de bout en bout (Playwright) et Lighthouse CI.
 
 ## Lancer en local

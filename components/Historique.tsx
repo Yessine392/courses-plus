@@ -11,6 +11,7 @@ import { classeBoutonSecondaire, EtatMessage } from "./EtatMessage";
 import { ImageProduit } from "./ImageProduit";
 import { PastilleNova, PastilleNutri } from "./Notes";
 import { useT } from "@/lib/langue";
+import { nomDansLaLangue } from "@/lib/i18n";
 
 /** Recherche insensible à la casse et aux accents. */
 const simplifier = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
@@ -92,7 +93,7 @@ export function Historique() {
                 <ImageProduit src={e.produit.imagePetite} alt="" taille={56} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
-                    <span className="truncate font-semibold">{e.produit.nom ?? t("Produit {code}", { code: e.code })}</span>
+                    <span className="truncate font-semibold">{nomDansLaLangue(e.produit, t) ?? t("Produit {code}", { code: e.code })}</span>
                     {favoris.has(e.code) && <Heart aria-label={t("Favori")} className="size-4 shrink-0 fill-current text-alerte" />}
                   </span>
                   <span className="block truncate text-sm text-doux">

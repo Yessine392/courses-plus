@@ -60,7 +60,11 @@ export function Placard() {
           </button>
         }
       />
-      <p className="mb-4 px-1 text-[0.95rem] leading-relaxed text-doux">{t("Notez la date de péremption en scannant vos produits : Courses + vous prévient avant qu'il soit trop tard, avec des idées pour les finir.")}</p>
+      <p className="mb-3 px-1 text-[0.95rem] leading-relaxed text-doux">{t("Notez la date de péremption en scannant vos produits : Courses + vous prévient avant qu'il soit trop tard, avec des idées pour les finir.")}</p>
+      {/* Après les courses : scan à la chaîne, la date est demandée après chaque produit. */}
+      <Link href="/?rangement" className={`${classeBoutonPrincipal} mb-5 w-full`}>
+        <ScanLine aria-hidden className="size-5" /> {t("Ranger mes courses")}
+      </Link>
 
       {!aujourdhui || !pret ? (
         <div aria-busy="true" className="h-48 animate-pulse rounded-[24px] bg-bordure" />
@@ -70,13 +74,13 @@ export function Placard() {
           titre={t("Aucune date notée pour l'instant")}
           actions={
             <>
-              <Link href="/" className={classeBoutonPrincipal}>
-                <ScanLine aria-hidden className="size-5" />{" "}{t("Scanner un produit")}</Link>
               <button type="button" className={classeBoutonSecondaire} onClick={() => setAjout(true)}>
                 <Plus aria-hidden className="size-5" />{" "}{t("Ajouter à la main")}</button>
             </>
           }
-        >{t("Après un scan, touchez « Date de péremption ». Les restes faits maison s'ajoutent à la main.")}</EtatMessage>
+        >
+          {t("Touchez « Ranger mes courses » et scannez vos produits un par un. Les restes faits maison s'ajoutent à la main.")}
+        </EtatMessage>
       ) : (
         <div className="space-y-5">
           {GROUPES.map((g) => {

@@ -50,3 +50,16 @@ export function enumererListe(t: Traducteur, elements: string[]): string {
 
 /** Marque un texte à traduire plus tard (constante) : ne fait rien, sert à l'extraction des clés. */
 export const fr = <S extends string>(s: S): S => s;
+
+/** Nom du produit dans la langue de l'appli quand la communauté l'a saisi, sinon le nom habituel. */
+export function nomDansLaLangue(p: { nom: string | null; traductions?: Partial<Record<"en" | "ar", { nom?: string }>> }, t: Traducteur): string | null {
+  return (t.langue !== "fr" && p.traductions?.[t.langue]?.nom) || p.nom;
+}
+
+/** Liste d'ingrédients dans la langue de l'appli si elle existe, sinon celle de la fiche. */
+export function ingredientsDansLaLangue(
+  p: { ingredients: string | null; traductions?: Partial<Record<"en" | "ar", { ingredients?: string }>> },
+  t: Traducteur,
+): string | null {
+  return (t.langue !== "fr" && p.traductions?.[t.langue]?.ingredients) || p.ingredients;
+}

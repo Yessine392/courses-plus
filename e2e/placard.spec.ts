@@ -42,3 +42,24 @@ test("péremption : reste fait maison ajouté à la main, avec des idées adapt�
   await page.getByRole("button", { name: "Idées pour le finir" }).click();
   await expect(page.getByText("Wraps ou fajitas")).toBeVisible();
 });
+
+test("ranger ses courses : scan à la chaîne, la date est demandée après chaque produit", async ({ page }) => {
+  await page.goto("/placard");
+  await page.getByRole("link", { name: "Ranger mes courses" }).click();
+  await expect(page).toHaveURL(/\/\?rangement$/);
+  // Pas de caméra dans le navigateur de test : saisie du code à la main.
+  await page.getByRole("button", { name: "Saisir le code", exact: true }).click();
+  await page.getByPlaceholder("0000000000000").fill("3017624010701");
+  await page.getByRole("button", { name: "Rechercher" }).click();
+
+  const fenetre = page.getByRole("dialog", { name: "Date de péremption" });
+  await expect(fenetre.getByText("Nutella")).toBeVisible();
+  await fenetre.getByRole("button", { name: "+1 semaine" }).click();
+  await fenetre.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Scanner le produit suivant" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Terminer (1 rangé)" }).click();
+  await expect(page).toHaveURL(/\/placard$/);
+  await expect(page.getByRole("region", { name: /Cette semaine/ }).getByText("Nutella")).toBeVisible();
+});

@@ -236,7 +236,6 @@ const dico: Dico = {
   "désactivé": "off",
   "Langue": "Language",
   "Langue du téléphone": "Phone language",
-  "Les fiches produits (nom, ingrédients) restent dans la langue où la communauté les a saisies, souvent le français.": "Product pages (name, ingredients) stay in the language the community entered them in, often French.",
   "Vos choix restent uniquement sur ce téléphone. Chaque fiche indiquera « Compatible » ou ce qui pose question. En cas d'allergie, l'étiquette du produit fait foi.": "Your choices stay only on this phone. Each product page will say \"Compatible\" or what raises a question. If you have an allergy, the product label is what counts.",
   "Allergies et intolérances": "Allergies and intolerances",
   "Sans gluten": "Gluten-free",
@@ -298,7 +297,6 @@ const dico: Dico = {
   "Notez la date de péremption en scannant vos produits : Courses + vous prévient avant qu'il soit trop tard, avec des idées pour les finir.": "Note the expiry date by scanning your products: Courses + warns you before it's too late, with ideas to use them up.",
   "Aucune date notée pour l'instant": "No dates noted yet",
   "Ajouter à la main": "Add by hand",
-  "Après un scan, touchez « Date de péremption ». Les restes faits maison s'ajoutent à la main.": "After a scan, tap \"Expiry date\". Home-made leftovers are added by hand.",
   "Ce mois-ci : {finis}{jetes}.": "This month: {finis}{jetes}.",
   "{n} produit fini à temps": "{n} product used up in time",
   "{n} produits finis à temps": "{n} products used up in time",
@@ -586,7 +584,15 @@ const dico: Dico = {
   "sans additif": "no additives",
   "contient {n} additif": "contains {n} additive",
   "contient {n} additifs": "contains {n} additives",
-  "Informations encore incomplètes pour ce produit.": "Information still incomplete for this product."
+  "Informations encore incomplètes pour ce produit.": "Information still incomplete for this product.",
+  "Le nom et les ingrédients d'un produit s'affichent dans votre langue quand la communauté Open Food Facts les a traduits, sinon dans leur langue d'origine, souvent le français.": "The name and ingredients of a product are shown in your language when the Open Food Facts community has translated them, otherwise in their original language, often French.",
+  "Scanner le produit suivant": "Scan the next product",
+  "Terminer ({n} rangé)": "Finish ({n} put away)",
+  "Terminer ({n} rangés)": "Finish ({n} put away)",
+  "Terminer le rangement": "Finish putting away",
+  "Rangement des courses : scannez chaque produit pour noter sa date de péremption.": "Putting away your shopping: scan each product to note its expiry date.",
+  "Ranger mes courses": "Put away my shopping",
+  "Touchez « Ranger mes courses » et scannez vos produits un par un. Les restes faits maison s'ajoutent à la main.": "Tap \"Put away my shopping\" and scan your products one by one. Home-made leftovers are added by hand."
 };
 
 export default dico;

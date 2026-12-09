@@ -38,7 +38,19 @@ const TYPES = [
   ["ddm", "De préférence avant", "Épicerie : pâtes, biscuits…"],
 ] as const;
 
-export function AjoutPlacard({ produit, fermer }: { produit?: ProduitAPlacer; fermer: () => void }) {
+export function AjoutPlacard({
+  produit,
+  fermer,
+  surAjout,
+  rangement = false,
+}: {
+  produit?: ProduitAPlacer;
+  fermer: () => void;
+  /** Appelé une fois la date enregistrée. */
+  surAjout?: () => void;
+  /** Mode « ranger mes courses » : on enchaîne les produits. */
+  rangement?: boolean;
+}) {
   const t = useT();
   const aujourdhui = jourLocal();
   const [libelle, setLibelle] = useState(produit?.libelle ?? "");
@@ -59,6 +71,7 @@ export function AjoutPlacard({ produit, fermer }: { produit?: ProduitAPlacer; fe
     const nom = libelle.trim();
     if (!nom || !date) return;
     setAjoute(await ajouterAuPlacard({ libelle: nom, code: produit?.code, image: produit?.image, categories: produit?.categories, date, type }));
+    surAjout?.();
   };
 
   return (
@@ -97,7 +110,9 @@ export function AjoutPlacard({ produit, fermer }: { produit?: ProduitAPlacer; fe
                 </span>
               </p>
               <div className="grid gap-2">
-                <button type="button" className={classeBoutonPrincipal} onClick={fermer}>{t("Continuer")}</button>
+                <button type="button" className={classeBoutonPrincipal} onClick={fermer}>
+                  {rangement ? t("Scanner le produit suivant") : t("Continuer")}
+                </button>
                 <button
                   type="button"
                   className={classeBoutonSecondaire}

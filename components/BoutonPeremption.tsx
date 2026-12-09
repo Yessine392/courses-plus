@@ -6,6 +6,7 @@ import { CalendarClock } from "lucide-react";
 import type { Produit } from "@/lib/types";
 import dynamic from "next/dynamic";
 import { useT } from "@/lib/langue";
+import { nomDansLaLangue } from "@/lib/i18n";
 
 // La fenêtre de saisie n'est chargée qu'au premier clic : la fiche reste légère.
 const AjoutPlacard = dynamic(() => import("./AjoutPlacard").then((m) => m.AjoutPlacard), { ssr: false });
@@ -26,7 +27,7 @@ export function BoutonPeremption({ produit }: { produit: Produit }) {
       {ouvert &&
         createPortal(
           <AjoutPlacard
-            produit={{ libelle: produit.nom ?? t("Produit {code}", { code: produit.code }), code: produit.code, image: produit.imagePetite, categories: produit.categories }}
+            produit={{ libelle: nomDansLaLangue(produit, t) ?? t("Produit {code}", { code: produit.code }), code: produit.code, image: produit.imagePetite, categories: produit.categories }}
             fermer={() => setOuvert(false)}
           />,
           document.body,

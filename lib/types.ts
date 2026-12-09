@@ -39,6 +39,8 @@ export interface Produit {
   nova: GroupeNova | null;
   greenScore: NoteGreen | null;
   ingredients: string | null;
+  /** Nom et ingrédients saisis dans d'autres langues sur Open Food Facts. */
+  traductions?: Partial<Record<"en" | "ar", { nom?: string; ingredients?: string }>>;
   allergenes: string[]; // ex. "en:milk"
   traces: string[];
   additifs: string[]; // ex. "en:e322"

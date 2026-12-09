@@ -16,6 +16,7 @@ const produit = {
   nova_group: 4,
   ecoscore_grade: "d",
   ingredients_text_fr: "Sucre, huile de palme, _NOISETTES_ 13%, _lait_ écrémé en poudre 8,7%, cacao maigre 7,4%, émulsifiants : lécithines [_soja_], vanilline.",
+  ingredients_text_en: "Sugar, palm oil, _HAZELNUTS_ 13%, skimmed _milk_ powder 8.7%, fat-reduced cocoa 7.4%, emulsifier: lecithins [_soya_], vanillin.",
   ingredients_analysis_tags: ["en:palm-oil", "en:non-vegan", "en:vegetarian"],
   additives_tags: ["en:e322"],
   allergens_tags: ["en:milk", "en:nuts", "en:soybeans"],

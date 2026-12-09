@@ -27,6 +27,7 @@ import { TroisNotes } from "./Notes";
 import { Section } from "./Section";
 import { Verdict } from "./Verdict";
 import { useT } from "@/lib/langue";
+import { nomDansLaLangue } from "@/lib/i18n";
 
 const dateLongue = (iso: string, locale: string) => new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(new Date(iso));
 
@@ -42,6 +43,7 @@ export function FicheProduit({ produit, depuisCache }: { produit: Produit; depui
   const animer = useEntreeAnimee();
   const { donnees: comparaison } = useDonneesLocales(lireComp, [] as string[]);
   const labels = labelsLisibles(produit.labels);
+  const nom = nomDansLaLangue(produit, t);
   const beaute = produit.famille === "beaute";
   const base = beaute ? "Open Beauty Facts" : "Open Food Facts";
   const sansNutrition = Object.keys(produit.nutriments).every((k) => produit.nutriments[k as keyof typeof produit.nutriments] === undefined);
@@ -51,11 +53,11 @@ export function FicheProduit({ produit, depuisCache }: { produit: Produit; depui
     <header key="entete" className="rounded-[28px] border border-bordure bg-surface-pleine p-4 shadow-douce sm:p-5">
       <div className="flex gap-4">
         <m.div layoutId={`image-${produit.code}`}>
-          <ImageProduit src={produit.image ?? produit.imagePetite} alt={produit.nom ? t("Photo de {nom}", { nom: produit.nom }) : t("Photo de ce produit")} taille={104} />
+          <ImageProduit src={produit.image ?? produit.imagePetite} alt={nom ? t("Photo de {nom}", { nom }) : t("Photo de ce produit")} taille={104} />
         </m.div>
         <div className="min-w-0 flex-1">
           <m.h1 id={`titre-${produit.code}`} layoutId={`titre-${produit.code}`} className="text-xl font-bold leading-tight sm:text-2xl">
-            {produit.nom ?? t("Produit sans nom")}
+            {nom ?? t("Produit sans nom")}
           </m.h1>
           <p className="mt-1 text-doux">{[produit.marque, produit.quantite].filter(Boolean).join(" · ") || t("Marque non renseignée")}</p>
           <p className="mt-1 text-xs text-doux">{t("Code-barres {code}", { code: produit.code })}</p>

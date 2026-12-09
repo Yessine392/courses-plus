@@ -6,6 +6,7 @@ import { ajouterArticle, basculerComparaison, basculerFavori, estFavori, lireCom
 import { useDonneesLocales } from "@/lib/hooks";
 import type { Produit } from "@/lib/types";
 import { useT } from "@/lib/langue";
+import { nomDansLaLangue } from "@/lib/i18n";
 
 const classe =
   "inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-[18px] border border-bordure bg-surface-pleine px-3 text-sm font-semibold transition active:scale-[0.97]";
@@ -17,7 +18,7 @@ export function ActionsProduit({ produit }: { produit: Produit }) {
   const { donnees: favori } = useDonneesLocales(lireFav, false);
   const { donnees: enComparaison } = useDonneesLocales(lireComp, false);
   const [ajoute, setAjoute] = useState(false);
-  const nom = produit.nom ?? t("Produit {code}", { code: produit.code });
+  const nom = nomDansLaLangue(produit, t) ?? t("Produit {code}", { code: produit.code });
 
   return (
     <div className="flex gap-2">

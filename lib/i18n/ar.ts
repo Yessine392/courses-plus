@@ -236,7 +236,6 @@ const dico: Dico = {
   "désactivé": "معطّل",
   "Langue": "اللغة",
   "Langue du téléphone": "لغة الهاتف",
-  "Les fiches produits (nom, ingrédients) restent dans la langue où la communauté les a saisies, souvent le français.": "تبقى بطاقات المنتجات (الاسم، المكونات) باللغة التي أدخلها بها المجتمع، وغالبًا ما تكون الفرنسية.",
   "Vos choix restent uniquement sur ce téléphone. Chaque fiche indiquera « Compatible » ou ce qui pose question. En cas d'allergie, l'étiquette du produit fait foi.": "تبقى اختياراتك على هذا الهاتف فقط. ستُظهر كل بطاقة «متوافق» أو ما يستدعي الانتباه. في حال وجود حساسية، المرجع هو ملصق المنتج.",
   "Allergies et intolérances": "الحساسية وعدم التحمّل",
   "Sans gluten": "خالٍ من الغلوتين",
@@ -298,7 +297,6 @@ const dico: Dico = {
   "Notez la date de péremption en scannant vos produits : Courses + vous prévient avant qu'il soit trop tard, avec des idées pour les finir.": "سجّل تاريخ انتهاء الصلاحية بمسح منتجاتك: ينبّهك ⁦Courses +⁩ قبل فوات الأوان، مع أفكار لإنهائها.",
   "Aucune date notée pour l'instant": "لم تُسجَّل أي تواريخ بعد",
   "Ajouter à la main": "أضف يدويًا",
-  "Après un scan, touchez « Date de péremption ». Les restes faits maison s'ajoutent à la main.": "بعد المسح، المس «تاريخ انتهاء الصلاحية». تُضاف بقايا الطعام المنزلي يدويًا.",
   "Ce mois-ci : {finis}{jetes}.": "هذا الشهر: {finis}{jetes}.",
   "{n} produit fini à temps": "منتج واحد أُنهي في الوقت المناسب",
   "{n} produits finis à temps": "منتجات أُنهيت في الوقت المناسب: {n}",
@@ -586,7 +584,15 @@ const dico: Dico = {
   "sans additif": "بدون مضافات",
   "contient {n} additif": "يحتوي على مضاف واحد",
   "contient {n} additifs": "يحتوي على مضافات: {n}",
-  "Informations encore incomplètes pour ce produit.": "المعلومات ما زالت ناقصة لهذا المنتج."
+  "Informations encore incomplètes pour ce produit.": "المعلومات ما زالت ناقصة لهذا المنتج.",
+  "Le nom et les ingrédients d'un produit s'affichent dans votre langue quand la communauté Open Food Facts les a traduits, sinon dans leur langue d'origine, souvent le français.": "يظهر اسم المنتج ومكوناته بلغتك عندما يكون مجتمع Open Food Facts قد ترجمها، وإلا فبلغتها الأصلية، وغالبًا ما تكون الفرنسية.",
+  "Scanner le produit suivant": "امسح المنتج التالي",
+  "Terminer ({n} rangé)": "إنهاء (منتج واحد)",
+  "Terminer ({n} rangés)": "إنهاء ({n})",
+  "Terminer le rangement": "إنهاء الترتيب",
+  "Rangement des courses : scannez chaque produit pour noter sa date de péremption.": "ترتيب المشتريات: امسح كل منتج لتسجيل تاريخ انتهاء صلاحيته.",
+  "Ranger mes courses": "رتّب مشترياتي",
+  "Touchez « Ranger mes courses » et scannez vos produits un par un. Les restes faits maison s'ajoutent à la main.": "المس «رتّب مشترياتي» وامسح منتجاتك واحدًا تلو الآخر. تُضاف بقايا الطعام المنزلي يدويًا."
 };
 
 export default dico;

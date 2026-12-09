@@ -14,6 +14,7 @@ import { classeBoutonSecondaire, EtatMessage } from "./EtatMessage";
 import { ImageProduit } from "./ImageProduit";
 import { PastilleNova, PastilleNutri } from "./Notes";
 import { useT } from "@/lib/langue";
+import { nomDansLaLangue } from "@/lib/i18n";
 
 export function Comparaison() {
   const t = useT();
@@ -65,12 +66,12 @@ export function Comparaison() {
                 <th key={p.code} scope="col" className="p-3 text-start align-top font-normal">
                   <div className="flex items-start justify-between gap-1">
                     <ImageProduit src={p.imagePetite} alt="" taille={56} />
-                    <button type="button" onClick={() => basculerComparaison(p.code)} className="grid size-9 place-items-center rounded-full hover:bg-bordure" aria-label={t("Retirer {nom} de la comparaison", { nom: p.nom ?? p.code })}>
+                    <button type="button" onClick={() => basculerComparaison(p.code)} className="grid size-9 place-items-center rounded-full hover:bg-bordure" aria-label={t("Retirer {nom} de la comparaison", { nom: nomDansLaLangue(p, t) ?? p.code })}>
                       <X aria-hidden className="size-4" />
                     </button>
                   </div>
                   <Link href={`/produit/${p.code}`} className="mt-2 line-clamp-2 font-semibold">
-                    {p.nom ?? p.code}
+                    {nomDansLaLangue(p, t) ?? p.code}
                   </Link>
                   <span className="block truncate text-xs text-doux">{p.marque}</span>
                 </th>

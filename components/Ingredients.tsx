@@ -3,16 +3,18 @@
 import { nomAllergene, segmenterIngredients } from "@/lib/allergenes";
 import type { Produit } from "@/lib/types";
 import { useT } from "@/lib/langue";
+import { ingredientsDansLaLangue } from "@/lib/i18n";
 
 export function Ingredients({ produit }: { produit: Produit }) {
   const t = useT();
   const tags = [...produit.allergenes, ...produit.traces];
+  const texte = ingredientsDansLaLangue(produit, t);
   return (
     <div className="space-y-3 text-[0.95rem] leading-relaxed">
-      {produit.ingredients ? (
+      {texte ? (
         // Texte saisi par la communauté (souvent en français) : sens d'écriture selon son contenu.
         <p dir="auto">
-          {segmenterIngredients(produit.ingredients, tags).map((s, i) =>
+          {segmenterIngredients(texte, tags).map((s, i) =>
             s.allergene ? (
               <mark key={i} className="rounded-md bg-alerte-doux px-0.5 font-semibold text-texte underline decoration-alerte decoration-2 underline-offset-2">
                 {s.texte}

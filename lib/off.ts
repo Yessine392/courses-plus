@@ -41,6 +41,11 @@ export const CHAMPS_BEAUTE = [
   "image_front_small_url",
   "ingredients_text_fr",
   "ingredients_text",
+  // Versions traduites par la communauté, affichées si l'appli est en anglais ou en arabe.
+  "product_name_en",
+  "product_name_ar",
+  "ingredients_text_en",
+  "ingredients_text_ar",
   "ingredients_analysis_tags",
   "labels_tags",
   "origins",
@@ -66,6 +71,11 @@ export const CHAMPS_PRODUIT = [
   "ecoscore_grade", // ancien nom, encore renvoyé par l'API
   "ingredients_text_fr",
   "ingredients_text",
+  // Versions traduites par la communauté, affichées si l'appli est en anglais ou en arabe.
+  "product_name_en",
+  "product_name_ar",
+  "ingredients_text_en",
+  "ingredients_text_ar",
   "ingredients_analysis_tags",
   "additives_tags",
   "allergens_tags",
@@ -172,6 +182,17 @@ function lireNiveaux(v: unknown): Produit["niveaux"] {
 }
 
 /** Transforme une fiche OFF brute en `Produit` compact. */
+/** Nom et ingrédients saisis en anglais ou en arabe sur Open Food Facts (s'il y en a). */
+export function lireTraductions(brut: Brut): Produit["traductions"] {
+  const r: NonNullable<Produit["traductions"]> = {};
+  for (const l of ["en", "ar"] as const) {
+    const nom = texte(brut[`product_name_${l}`]);
+    const ingredients = texte(brut[`ingredients_text_${l}`]);
+    if (nom || ingredients) r[l] = { ...(nom && { nom }), ...(ingredients && { ingredients }) };
+  }
+  return Object.keys(r).length ? r : undefined;
+}
+
 export function normaliserProduit(brut: Brut, code: string, maintenant = new Date()): Produit {
   const n = (brut.nutriments ?? {}) as Brut;
   const categories = tableau(brut.categories_hierarchy).length
@@ -191,6 +212,7 @@ export function normaliserProduit(brut: Brut, code: string, maintenant = new Dat
     nova: lireNova(brut.nova_group),
     greenScore: lireGreenScore(brut.environmental_score_grade) ?? lireGreenScore(brut.ecoscore_grade),
     ingredients: texte(brut.ingredients_text_fr) ?? texte(brut.ingredients_text),
+    traductions: lireTraductions(brut),
     allergenes: tableau(brut.allergens_tags),
     traces: tableau(brut.traces_tags),
     additifs: tableau(brut.additives_tags),
