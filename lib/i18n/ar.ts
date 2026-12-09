@@ -592,7 +592,23 @@ const dico: Dico = {
   "Terminer le rangement": "إنهاء الترتيب",
   "Rangement des courses : scannez chaque produit pour noter sa date de péremption.": "ترتيب المشتريات: امسح كل منتج لتسجيل تاريخ انتهاء صلاحيته.",
   "Ranger mes courses": "رتّب مشترياتي",
-  "Touchez « Ranger mes courses » et scannez vos produits un par un. Les restes faits maison s'ajoutent à la main.": "المس «رتّب مشترياتي» وامسح منتجاتك واحدًا تلو الآخر. تُضاف بقايا الطعام المنزلي يدويًا."
+  "Touchez « Ranger mes courses » et scannez vos produits un par un. Les restes faits maison s'ajoutent à la main.": "المس «رتّب مشترياتي» وامسح منتجاتك واحدًا تلو الآخر. تُضاف بقايا الطعام المنزلي يدويًا.",
+  "Coché dans votre liste : {nom}": "تم التأشير عليه في قائمتك: {nom}",
+  "Cocher « {nom} » dans ma liste": "أشّر على «{nom}» في قائمتي",
+  "Sauvegarde enregistrée : {nom}.": "تم حفظ النسخة الاحتياطية: {nom}.",
+  "Ce fichier n'est pas une sauvegarde de Courses +.": "هذا الملف ليس نسخة احتياطية من ⁦Courses +⁩.",
+  "Restauration terminée : {produits}, {articles}, {dates}.": "اكتملت الاستعادة: {produits}، {articles}، {dates}.",
+  "{n} produit ajouté à l'historique": "منتج واحد أُضيف إلى السجل",
+  "{n} produits ajoutés à l'historique": "منتجات أُضيفت إلى السجل: {n}",
+  "{n} article de liste": "عنصر واحد في القائمة",
+  "{n} articles de liste": "عناصر في القائمة: {n}",
+  "{n} date de péremption": "تاريخ صلاحية واحد",
+  "{n} dates de péremption": "تواريخ صلاحية: {n}",
+  "Mes données": "بياناتي",
+  "Tout est enregistré sur ce téléphone. Pour changer de téléphone, enregistrez une sauvegarde puis ouvrez-la sur le nouveau : rien ne passe par un serveur.": "كل شيء محفوظ على هذا الهاتف. لتغيير الهاتف، احفظ نسخة احتياطية ثم افتحها على الهاتف الجديد: لا شيء يمرّ عبر أي خادم.",
+  "Enregistrer une sauvegarde": "احفظ نسخة احتياطية",
+  "Restaurer une sauvegarde": "استعد نسخة احتياطية",
+  "La restauration ajoute les données sans rien effacer de ce téléphone.": "تضيف الاستعادة البيانات دون حذف أي شيء من هذا الهاتف."
 };
 
 export default dico;

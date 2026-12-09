@@ -282,3 +282,71 @@ export async function enregistrerLangue(langue: string) {
   const db = await base();
   if ((await db.get("reglages", "langue")) !== langue) await db.put("reglages", langue, "langue");
 }
+
+/* Sauvegarde dans un fichier ----------------------------------------- */
+
+/** Toutes les données du téléphone, pour un fichier de sauvegarde. */
+export async function exporterDonnees(criteres: unknown): Promise<import("./sauvegarde").Sauvegarde> {
+  const { FORMAT_SAUVEGARDE } = await import("./sauvegarde");
+  const db = await base();
+  const [historique, favoris, liste, placard, alertes] = await Promise.all([
+    db.getAll("historique"),
+    db.getAll("favoris"),
+    db.getAll("liste"),
+    db.getAll("placard"),
+    lireReglagesAlertes(),
+  ]);
+  return {
+    format: FORMAT_SAUVEGARDE,
+    version: 1,
+    creeLe: new Date().toISOString(),
+    historique,
+    favoris,
+    liste,
+    placard,
+    criteres: criteres as import("./sauvegarde").Sauvegarde["criteres"],
+    alertes: { delai: alertes.delai },
+  };
+}
+
+/**
+ * Ajoute au téléphone le contenu d'une sauvegarde, sans rien effacer : historique
+ * fusionné, favoris, articles et dates absents ajoutés. Renvoie ce qui a été ajouté.
+ */
+export async function restaurerDonnees(s: import("./sauvegarde").Sauvegarde) {
+  const { fusionnerHistorique, nouveaux } = await import("./sauvegarde");
+  const db = await base();
+  const [historique, favoris, liste, placard] = await Promise.all([db.getAll("historique"), db.getAll("favoris"), db.getAll("liste"), db.getAll("placard")]);
+  const histo = fusionnerHistorique(historique, s.historique).sort((a, b) => b.vuLe.localeCompare(a.vuLe)).slice(0, LIMITE_HISTORIQUE);
+  const ajouts = {
+    produits: nouveaux(historique, s.historique, (e) => e.code).length,
+    favoris: nouveaux(favoris, s.favoris, (e) => e.code),
+    articles: nouveaux(liste, s.liste, (e) => e.id),
+    dates: nouveaux(placard, s.placard, (e) => e.id),
+  };
+  const tx = db.transaction(["historique", "favoris", "liste", "placard"], "readwrite");
+  await tx.objectStore("historique").clear();
+  await Promise.all([
+    ...histo.map((e) => tx.objectStore("historique").put(e)),
+    ...ajouts.favoris.map((e) => tx.objectStore("favoris").put(e)),
+    ...ajouts.articles.map((e) => tx.objectStore("liste").put(e)),
+    ...ajouts.dates.map((e) => tx.objectStore("placard").put(e)),
+  ]);
+  await tx.done;
+  if (s.alertes) await enregistrerReglagesAlertes({ ...(await lireReglagesAlertes()), delai: s.alertes.delai });
+  signaler();
+  return { produits: ajouts.produits, favoris: ajouts.favoris.length, articles: ajouts.articles.length, dates: ajouts.dates.length };
+}
+
+/** Article de la liste correspondant à un produit scanné ; coché tout de suite si le code-barres est le même. */
+export async function rapprocherDeLaListe(produit: Produit) {
+  const { articleCorrespondant } = await import("./liste-scan");
+  const c = articleCorrespondant(await lireListe(), {
+    code: produit.code,
+    nom: produit.nom,
+    marque: produit.marque,
+    noms: [produit.traductions?.en?.nom, produit.traductions?.ar?.nom],
+  });
+  if (c?.sur) await majArticle({ ...c.article, coche: true });
+  return c;
+}

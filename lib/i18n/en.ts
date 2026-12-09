@@ -592,7 +592,23 @@ const dico: Dico = {
   "Terminer le rangement": "Finish putting away",
   "Rangement des courses : scannez chaque produit pour noter sa date de péremption.": "Putting away your shopping: scan each product to note its expiry date.",
   "Ranger mes courses": "Put away my shopping",
-  "Touchez « Ranger mes courses » et scannez vos produits un par un. Les restes faits maison s'ajoutent à la main.": "Tap \"Put away my shopping\" and scan your products one by one. Home-made leftovers are added by hand."
+  "Touchez « Ranger mes courses » et scannez vos produits un par un. Les restes faits maison s'ajoutent à la main.": "Tap \"Put away my shopping\" and scan your products one by one. Home-made leftovers are added by hand.",
+  "Coché dans votre liste : {nom}": "Ticked off your list: {nom}",
+  "Cocher « {nom} » dans ma liste": "Tick \"{nom}\" off my list",
+  "Sauvegarde enregistrée : {nom}.": "Backup saved: {nom}.",
+  "Ce fichier n'est pas une sauvegarde de Courses +.": "This file isn't a Courses + backup.",
+  "Restauration terminée : {produits}, {articles}, {dates}.": "Restore complete: {produits}, {articles}, {dates}.",
+  "{n} produit ajouté à l'historique": "{n} product added to history",
+  "{n} produits ajoutés à l'historique": "{n} products added to history",
+  "{n} article de liste": "{n} list item",
+  "{n} articles de liste": "{n} list items",
+  "{n} date de péremption": "{n} expiry date",
+  "{n} dates de péremption": "{n} expiry dates",
+  "Mes données": "My data",
+  "Tout est enregistré sur ce téléphone. Pour changer de téléphone, enregistrez une sauvegarde puis ouvrez-la sur le nouveau : rien ne passe par un serveur.": "Everything is stored on this phone. To switch phones, save a backup and open it on the new one: nothing goes through a server.",
+  "Enregistrer une sauvegarde": "Save a backup",
+  "Restaurer une sauvegarde": "Restore a backup",
+  "La restauration ajoute les données sans rien effacer de ce téléphone.": "Restoring adds the data without deleting anything on this phone."
 };
 
 export default dico;

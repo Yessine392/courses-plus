@@ -9,6 +9,7 @@ import { useCriteres } from "@/lib/hooks";
 import { ADDITIFS_SUGGERES, enregistrerCriteres, type Criteres } from "@/lib/preferences";
 import { EnTetePage } from "./EnTetePage";
 import { Section } from "./Section";
+import { MesDonnees } from "./MesDonnees";
 import { choisirLangue, lireChoixLangue, useT } from "@/lib/langue";
 import { LANGUES, type Langue } from "@/lib/i18n";
 
@@ -157,6 +158,8 @@ export function MesCriteres() {
           <Interrupteur id="vibration" libelle={t("Vibration à la détection")} aide={t("Sur Android uniquement")} actif={c.vibration} changer={(v) => maj({ vibration: v })} />
         </div>
       </Section>
+
+      <MesDonnees />
     </div>
   );
 }

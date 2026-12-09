@@ -6,7 +6,8 @@
 import Link from "next/link";
 import * as m from "motion/react-m";
 import { useDragControls, type PanInfo } from "motion/react";
-import { ArrowRight, CloudOff, PackageSearch, RefreshCw, ScanLine, ServerCrash, X } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, CloudOff, ListChecks, PackageSearch, RefreshCw, ScanLine, ServerCrash, X } from "lucide-react";
 import { lienAjoutOff } from "@/lib/off";
 import { resumerProduit } from "@/lib/resume";
 import { resumerCosmetique } from "@/lib/cosmetiques";
@@ -19,8 +20,12 @@ import { TroisNotes } from "./Notes";
 import { Verdict } from "./Verdict";
 import { useT } from "@/lib/langue";
 import { nomDansLaLangue } from "@/lib/i18n";
+import type { Correspondance } from "@/lib/liste-scan";
+import { majArticle } from "@/lib/db";
 
-export type EtatCarte = { etat: "chargement"; code: string } | EtatChargement;
+/** Article de la liste relié au produit scanné (coché d'office si même code-barres). */
+export type LienListe = Correspondance;
+export type EtatCarte = { etat: "chargement"; code: string } | (EtatChargement & { liste?: LienListe | null });
 
 export function CarteResultat({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer: () => void; reessayer: () => void }) {
   const t = useT();
@@ -132,6 +137,7 @@ function Contenu({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer:
             )}
           </p>
           <Verdict produit={p} />
+          {resultat.etat === "trouve" && resultat.liste && <ArticleDeLaListe key={p.code} lien={resultat.liste} />}
           {resultat.depuisCache && <p className="text-xs text-doux">{t("Copie enregistrée sur ce téléphone (réseau indisponible).")}</p>}
           <Link href={`/produit/${p.code}`} className={`${classeBoutonPrincipal} w-full`}>{t("Voir la fiche complète")}{" "}<ArrowRight aria-hidden className="size-5 rtl:-scale-x-100" />
           </Link>
@@ -197,4 +203,31 @@ function Contenu({ resultat, fermer, reessayer }: { resultat: EtatCarte; fermer:
         </EtatMessage>
       );
   }
+}
+
+/** En magasin : l'article de la liste qui correspond au produit scanné. */
+function ArticleDeLaListe({ lien }: { lien: LienListe }) {
+  const t = useT();
+  const [coche, setCoche] = useState(lien.sur);
+  if (coche) {
+    return (
+      <p role="status" className="flex items-center gap-2 rounded-[18px] bg-succes-doux px-3 py-2 text-sm font-semibold text-succes">
+        <ListChecks aria-hidden className="size-5 shrink-0" />
+        {t("Coché dans votre liste : {nom}", { nom: lien.article.libelle })}
+      </p>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void majArticle({ ...lien.article, coche: true });
+        setCoche(true);
+      }}
+      className="flex min-h-11 w-full items-center gap-2 rounded-[18px] border border-dashed border-accent px-3 py-2 text-start text-sm font-semibold text-accent"
+    >
+      <ListChecks aria-hidden className="size-5 shrink-0" />
+      {t("Cocher « {nom} » dans ma liste", { nom: lien.article.libelle })}
+    </button>
+  );
 }

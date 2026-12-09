@@ -11,7 +11,7 @@ import dynamic from "next/dynamic";
 import { AnimatePresence } from "motion/react";
 import { CameraOff, Check, Flashlight, FlashlightOff, Info, Keyboard, Lock, RefreshCw, VideoOff } from "lucide-react";
 import { chargerProduit } from "@/lib/api";
-import { ajouterHistorique } from "@/lib/db";
+import { ajouterHistorique, rapprocherDeLaListe } from "@/lib/db";
 import { chargerCriteres } from "@/lib/preferences";
 import { preparerAudio, signalerDetection } from "@/lib/retour";
 import {
@@ -121,8 +121,11 @@ export function EcranScan() {
     }
     setResultat({ etat: "chargement", code });
     const r = await chargerProduit(code);
-    setResultat(r);
-    if (r.etat === "trouve" && !r.depuisCache) void ajouterHistorique(r.produit).catch(() => undefined);
+    if (r.etat !== "trouve") return setResultat(r);
+    // En magasin : coche l'article de la liste qui a le même code-barres, ou propose le plus proche.
+    const liste = await rapprocherDeLaListe(r.produit).catch(() => null);
+    setResultat({ ...r, liste });
+    if (!r.depuisCache) void ajouterHistorique(r.produit).catch(() => undefined);
   }, []);
 
   const surCode = useCallback(
